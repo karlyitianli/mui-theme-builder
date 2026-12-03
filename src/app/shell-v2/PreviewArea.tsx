@@ -137,6 +137,7 @@ function ShellTopBar() {
           onClick={requestReset}
           startIcon={<ArrowClockwiseIcon size={14} />}
           sx={{ color: 'text.secondary', height: 32, minHeight: 32 }}
+          variant="text"
         >
           Reset
         </Button>
