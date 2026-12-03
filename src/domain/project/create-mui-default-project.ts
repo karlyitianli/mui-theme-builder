@@ -89,6 +89,11 @@ export function createMuiDefaultProject(now = new Date()): ThemeProjectV1 {
         },
       },
     },
+    // Stock MUI baseline (Karl's Dec 3, 2026 choice): this project resolves
+    // to plain createTheme plus its stored values, with none of the
+    // builder's shadcn-styled baseline, external-label overrides, or
+    // dropdown-icon defaults applied around it.
+    baseline: 'stock-mui',
     foundations: {
       spacing: 8,
       // Stock MUI has no separate card radius: Card corners follow

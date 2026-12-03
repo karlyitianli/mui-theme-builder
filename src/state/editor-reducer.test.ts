@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
+import { findThemePreset } from '../domain/project';
 import { createInitialEditorState, editorReducer } from './editor-reducer';
+
+// The variant tests exercise seeding from a sparse project, which the
+// Black preset provides; the startup preset has been Default since Dec
+// 3, 2026, and its palette stores every role.
+const blackState = () => ({
+  ...createInitialEditorState(),
+  activePreset: 'black' as const,
+  project: findThemePreset('black').createProject(),
+});
 
 // Characterization tests for the editor reducer, including the existing
 // undo/redo history (project-only, capped) that later phases build on.
@@ -48,7 +58,7 @@ describe('editorReducer (characterization)', () => {
 
 describe('editorReducer semantic color variants', () => {
   it('setting a main color without a variant keeps the main-only behavior', () => {
-    const state = createInitialEditorState();
+    const state = blackState();
     const next = editorReducer(state, {
       type: 'set-semantic-color',
       mode: 'light',
@@ -60,7 +70,7 @@ describe('editorReducer semantic color variants', () => {
   });
 
   it('pinning a light variant on an unstored role seeds main with the effective default', () => {
-    const state = createInitialEditorState();
+    const state = blackState();
     const next = editorReducer(state, {
       type: 'set-semantic-color',
       mode: 'light',
@@ -76,7 +86,7 @@ describe('editorReducer semantic color variants', () => {
   });
 
   it('pinning a variant on a role the baseline omits seeds the MUI default main', () => {
-    const state = createInitialEditorState();
+    const state = blackState();
     const next = editorReducer(state, {
       type: 'set-semantic-color',
       mode: 'light',
@@ -91,7 +101,7 @@ describe('editorReducer semantic color variants', () => {
   });
 
   it('pinning a variant preserves a stored main and leaves the other scheme untouched', () => {
-    const state = createInitialEditorState();
+    const state = blackState();
     const withMain = editorReducer(state, {
       type: 'set-semantic-color',
       mode: 'dark',
@@ -113,7 +123,7 @@ describe('editorReducer semantic color variants', () => {
   });
 
   it('clearing a pinned variant removes only that variant, as one undoable step', () => {
-    const state = createInitialEditorState();
+    const state = blackState();
     const pinned = editorReducer(state, {
       type: 'set-semantic-color',
       mode: 'light',
@@ -137,7 +147,7 @@ describe('editorReducer semantic color variants', () => {
   });
 
   it('clearing an unpinned variant is a no-op', () => {
-    const state = createInitialEditorState();
+    const state = blackState();
     const next = editorReducer(state, {
       type: 'clear-semantic-color-variant',
       mode: 'light',
@@ -148,7 +158,7 @@ describe('editorReducer semantic color variants', () => {
   });
 
   it('pinning a variant to its already stored value is a no-op, and undo unpins a fresh pin', () => {
-    const state = createInitialEditorState();
+    const state = blackState();
     const pinned = editorReducer(state, {
       type: 'set-semantic-color',
       mode: 'light',

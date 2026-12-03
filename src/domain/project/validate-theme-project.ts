@@ -119,7 +119,7 @@ export function validateThemeProject(value: unknown): ProjectValidationResult {
   const errors: string[] = [];
 
   if (!isRecord(value)) return { success: false, errors: ['Project must be a JSON object.'] };
-  if (!hasOnlyKeys(value, ['schemaVersion', 'builderVersion', 'targetMuiVersion', 'metadata', 'colorSchemes', 'foundations', 'components'])) {
+  if (!hasOnlyKeys(value, ['schemaVersion', 'builderVersion', 'targetMuiVersion', 'metadata', 'colorSchemes', 'foundations', 'components', 'baseline'])) {
     errors.push('Project contains unsupported top-level fields.');
   }
   if (value.schemaVersion !== CURRENT_SCHEMA_VERSION) {
@@ -130,6 +130,9 @@ export function validateThemeProject(value: unknown): ProjectValidationResult {
   }
   if (typeof value.targetMuiVersion !== 'string' || value.targetMuiVersion.length === 0) {
     errors.push('targetMuiVersion must be a non-empty string.');
+  }
+  if (value.baseline !== undefined && value.baseline !== 'shadcn' && value.baseline !== 'stock-mui') {
+    errors.push('baseline must be "shadcn" or "stock-mui".');
   }
 
   validateMetadata(value.metadata, errors);

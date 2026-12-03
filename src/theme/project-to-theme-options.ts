@@ -23,6 +23,13 @@ import { shadcnComponents, shadcnTypography } from './shadcn-baseline';
 
 export function projectToThemeOptions(project: ThemeProject): ThemeOptions {
   const { foundations } = project;
+  // A stock-MUI project (the Default preset, Dec 3, 2026) builds on plain
+  // createTheme: the shadcn-styled baseline typography and component
+  // overrides, the external-label treatment, and the Phosphor dropdown
+  // icon all stay out, so buttons and every other component carry MUI's
+  // own defaults. The stored foundations and component settings still
+  // apply through the blocks below.
+  const stockMui = project.baseline === 'stock-mui';
   const buttonComponents = buttonSettingsToMui(project.components?.button);
   const textFieldComponents = textFieldSettingsToMui(project.components?.textField);
   const selectComponents = selectSettingsToMui(project.components?.select);
@@ -58,13 +65,23 @@ export function projectToThemeOptions(project: ThemeProject): ThemeOptions {
     MuiMenu: {
       defaultProps: { slotProps: { paper: { elevation: shadows.menu } } },
     },
-    MuiSelect: { defaultProps: { IconComponent: DropdownIcon } },
-    MuiAutocomplete: {
-      defaultProps: {
-        popupIcon: dropdownIconElement,
-        slotProps: { paper: { elevation: shadows.menu } },
-      },
-    },
+    // The dropdown icon is a shadcn-look choice, not shadow-driven, so a
+    // stock-MUI project keeps MUI's own caret.
+    ...(stockMui ? {} : { MuiSelect: { defaultProps: { IconComponent: DropdownIcon } } }),
+    ...(stockMui
+      ? {
+          MuiAutocomplete: {
+            defaultProps: { slotProps: { paper: { elevation: shadows.menu } } },
+          },
+        }
+      : {
+          MuiAutocomplete: {
+            defaultProps: {
+              popupIcon: dropdownIconElement,
+              slotProps: { paper: { elevation: shadows.menu } },
+            },
+          },
+        }),
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
@@ -104,13 +121,18 @@ export function projectToThemeOptions(project: ThemeProject): ThemeOptions {
       easing: resolveTransitionEasing(foundations?.transitions?.easing),
     },
     zIndex: resolveZIndex(foundations?.zIndex),
-    typography:
-      foundations?.typography === undefined
-        ? shadcnTypography
-        : { ...shadcnTypography, ...typographySettingsToMui(foundations.typography) },
+    ...(stockMui
+      ? (foundations?.typography === undefined
+          ? {}
+          : { typography: typographySettingsToMui(foundations.typography) })
+      : {
+          typography:
+            foundations?.typography === undefined
+              ? shadcnTypography
+              : { ...shadcnTypography, ...typographySettingsToMui(foundations.typography) },
+        }),
     components: mergeThemeComponents(
-      shadcnComponents,
-      externalLabelComponents,
+      ...(stockMui ? [] : [shadcnComponents, externalLabelComponents]),
       foundationComponents,
       buttonComponents,
       selectComponents,

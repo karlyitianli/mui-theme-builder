@@ -1,5 +1,4 @@
 import {
-  createDefaultProject,
   findThemePreset,
   STARTUP_PRESET_ID,
   type ThemeProject,
@@ -18,7 +17,7 @@ export function createInitialEditorState(): EditorState {
     activeSection: 'palette',
     future: [],
     past: [],
-    project: createDefaultProject(),
+    project: findThemePreset(STARTUP_PRESET_ID).createProject(),
     saveStatus: 'in-memory',
     hydrated: false,
   };
@@ -403,10 +402,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         resetSection(state.project, state.activeSection, state.activeMode),
       );
     case 'reset-project':
-      // Reset returns to the startup preset's project (Black), the same
-      // project a fresh session opens with.
+      // Reset returns to the startup preset's project (Default), the
+      // same project a fresh session opens with.
       return {
-        ...commitProject(state, createDefaultProject()),
+        ...commitProject(state, findThemePreset(STARTUP_PRESET_ID).createProject()),
         activePreset: STARTUP_PRESET_ID,
       };
     case 'load-preset': {

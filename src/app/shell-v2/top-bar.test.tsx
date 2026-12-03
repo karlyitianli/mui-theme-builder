@@ -80,7 +80,7 @@ describe('v2 top bar (Phase 4)', () => {
     expect(screen.getByText('mode: light')).toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     // Light scheme values in the Color panel; the dark divider is absent.
-    expect(screen.queryByText('#262626')).not.toBeInTheDocument();
+    expect(screen.queryByText('rgba(255, 255, 255, 0.12)')).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
 
@@ -88,7 +88,7 @@ describe('v2 top bar (Phase 4)', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     // The Color panel's segmented control follows the same state, so the
     // panel now reads the dark scheme values.
-    expect(screen.getAllByText('#262626').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('rgba(255, 255, 255, 0.12)').length).toBeGreaterThan(0);
 
     fireEvent.click(toggle);
     expect(screen.getByText('mode: light')).toBeInTheDocument();
@@ -108,7 +108,9 @@ describe('v2 top bar (Phase 4)', () => {
     expect(redo).toBeDisabled();
 
     fireEvent.click(undo);
-    expect(screen.getByText('primary: none')).toBeInTheDocument();
+    // The startup project is the Default preset (Dec 3, 2026), which
+    // stores its palette, so undoing lands on MUI's primary, not none.
+    expect(screen.getByText('primary: #1976d2')).toBeInTheDocument();
     expect(undo).toBeDisabled();
     expect(redo).toBeEnabled();
 
@@ -123,7 +125,7 @@ describe('v2 top bar (Phase 4)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText('primary: none')).toBeInTheDocument();
+    expect(screen.getByText('primary: #1976d2')).toBeInTheDocument();
   });
 
   it('reset with edits asks first: Cancel keeps the edits, confirming returns to the default project', { timeout: 20000 }, async () => {
@@ -141,13 +143,13 @@ describe('v2 top bar (Phase 4)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reset theme' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 5000 });
-    expect(screen.getByText('primary: none')).toBeInTheDocument();
+    expect(screen.getByText('primary: #1976d2')).toBeInTheDocument();
   });
 
   it('choosing the Black preset with no edits loads the Black project without asking', { timeout: 20000 }, () => {
     renderWithShell(<TokenPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Black' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Black' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -159,7 +161,7 @@ describe('v2 top bar (Phase 4)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit primary' }));
     expect(screen.getByText(`primary: ${CUSTOM_PRIMARY}`)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Black' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Black' }));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -168,13 +170,22 @@ describe('v2 top bar (Phase 4)', () => {
     expect(screen.getByText('primary: none')).toBeInTheDocument();
   });
 
-  it('choosing the Default preset loads the MUI default project and relabels the row', { timeout: 20000 }, () => {
+  it('choosing the Default preset loads the MUI default project and relabels the row', { timeout: 20000 }, async () => {
     renderWithShell(<TokenPanel />);
+
+    // The startup preset is Default since Dec 3, 2026, so the test walks
+    // to Black first and back, exercising the relabel both ways.
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Black' }));
+    expect(screen.getByText('primary: none')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Black' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Default' }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The Black load committed one history entry, so the switch back
+    // counts as edits to lose and goes through the dirty confirm.
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset theme' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // The MUI Default preset stores its palette, so the probe reads
     // MUI's primary rather than the Black project's sparse none.
     expect(screen.getByText('primary: #1976d2')).toBeInTheDocument();

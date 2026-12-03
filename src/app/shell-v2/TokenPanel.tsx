@@ -233,23 +233,24 @@ type TokenTab = (typeof tokenTabs)[number];
 // and Default, MUI's actual defaults; see theme-presets.ts). Choosing
 // one loads that preset's project through the shared reset flow
 // (use-project-reset.ts), including the dirty confirm when there are
-// edits to lose. Choosing Black is the reset flow's plain reset. The
-// row shows the session's active preset from the editor state, with
-// that preset's swatch dots.
+// edits to lose. Choosing Black rode the plain reset until Dec 3, 2026,
+// when the startup preset moved to Default and the reset stopped
+// tracking it, so both items now name their preset. The row shows the
+// session's active preset from the editor state, with that preset's
+// swatch dots.
 function PresetRow({ mode }: { mode: PreviewMode }) {
   const { activePreset } = useEditorState();
-  const { cancelReset, confirmOpen, confirmReset, requestPreset, requestReset } =
+  const { cancelReset, confirmOpen, confirmReset, requestPreset } =
     useProjectReset();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const preset = findThemePreset(activePreset);
 
+  // Both items go through requestPreset: the Black item used to ride the
+  // plain reset, which tracked the startup preset, and since Dec 3, 2026
+  // that preset is Default, so choosing Black must name itself.
   const choose = (id: ThemePresetId) => {
     setAnchorEl(null);
-    if (id === 'black') {
-      requestReset();
-    } else {
-      requestPreset(id);
-    }
+    requestPreset(id);
   };
 
   return (

@@ -9,13 +9,14 @@ import { createMuiDefaultProject } from './create-mui-default-project';
 import { migrateThemeProject } from './migrate-theme-project';
 import { STARTUP_PRESET_ID, THEME_PRESETS } from './theme-presets';
 
-// Karl's Nov 26, 2026 preset decisions: the shadcn-styled preset is
-// renamed "Black" and stays the startup preset; a new "Default" preset
-// carries MUI's actual default theme values.
+// Karl's preset decisions: the Nov 26, 2026 round renamed the
+// shadcn-styled preset "Black" and added a "Default" preset carrying
+// MUI's actual default theme values; on Dec 3, 2026 Karl made Default
+// the startup preset, reversing the startup-on-Black choice.
 describe('theme presets (Nov 26, 2026)', () => {
-  it('registers Black first and Default second, starting on Black', () => {
+  it('registers Black first and Default second, starting on Default', () => {
     expect(THEME_PRESETS.map((preset) => preset.name)).toEqual(['Black', 'Default']);
-    expect(STARTUP_PRESET_ID).toBe('black');
+    expect(STARTUP_PRESET_ID).toBe('mui-default');
   });
 
   it('derives the preset dots from each preset\u2019s own light palette (task 4.1, finding C7)', () => {
@@ -343,5 +344,27 @@ describe('preset rename and saved projects', () => {
       if (!result.success) continue;
       expect(result.migrated).toBe(false);
     }
+  });
+});
+
+// The Default preset resolves to plain createTheme: Karl's Dec 3, 2026
+// choice ("truly", buttons included). The oracle is MUI's own
+// createTheme called with no options.
+describe('the Default preset resolves to stock MUI', () => {
+  it('carries the stock-mui baseline with none of the builder baseline around it', () => {
+    const project = createMuiDefaultProject();
+    expect(project.baseline).toBe('stock-mui');
+
+    const runtime = createRuntimeTheme(project);
+    const oracle = createTheme();
+
+    // The baseline's ripple kill switch and button style overrides are
+    // gone, so buttons are MUI's own, uppercase typography included.
+    expect(runtime.components?.MuiButtonBase).toBeUndefined();
+    expect(runtime.components?.MuiButton?.styleOverrides?.root).toBeUndefined();
+    expect(runtime.typography.button.textTransform).toBe(oracle.typography.button.textTransform);
+    expect(runtime.typography.button.fontWeight).toBe(oracle.typography.button.fontWeight);
+    expect(runtime.typography.button.letterSpacing).toBe(oracle.typography.button.letterSpacing);
+    expect(runtime.shape.borderRadius).toBe(oracle.shape.borderRadius);
   });
 });

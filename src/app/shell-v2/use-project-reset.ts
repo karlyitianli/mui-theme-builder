@@ -5,7 +5,7 @@ import { useEditorDispatch, useEditorState } from '../../state/editor-hooks';
 
 // Shared reset flow for the v2 shell (Phase 4), used by both the top bar
 // Reset button and the preset selector: resetting loads the startup
-// preset's project (Black) through the reducer's 'reset-project'
+// preset's project (Default) through the reducer's 'reset-project'
 // action, and choosing a preset loads that preset's project through
 // 'load-preset'. Both go through the same flow, so a switch stays
 // undoable.

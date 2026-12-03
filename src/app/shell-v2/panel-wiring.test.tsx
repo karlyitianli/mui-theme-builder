@@ -2,7 +2,7 @@ import { useReducer } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { ThemeProject } from '../../domain/project';
+import { findThemePreset, type ThemeProject } from '../../domain/project';
 import { EditorDispatchContext, EditorStateContext } from '../../state/editor-context-value';
 import { useEditorState } from '../../state/editor-hooks';
 import { createInitialEditorState, editorReducer } from '../../state/editor-reducer';
@@ -19,7 +19,15 @@ function Probe() {
 
 function renderPanel() {
   function Harness() {
-    const [state, dispatch] = useReducer(editorReducer, undefined, createInitialEditorState);
+    // The startup preset moved to Default (Dec 3, 2026); these panel tests
+    // pin the Black project so their stored-value assertions (radius 8,
+    // the shadcn baseline look) keep the exact numbers they were written
+    // against. Startup behavior itself is covered in top-bar.test.tsx.
+    const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+      ...createInitialEditorState(),
+      activePreset: 'black' as const,
+      project: findThemePreset('black').createProject(),
+    }));
     return (
       <EditorStateContext value={state}>
         <EditorDispatchContext value={dispatch}>

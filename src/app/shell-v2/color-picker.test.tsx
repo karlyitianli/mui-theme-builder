@@ -2,7 +2,7 @@ import { useReducer } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { ThemeProject } from '../../domain/project';
+import { findThemePreset, type ThemeProject } from '../../domain/project';
 import { EditorDispatchContext, EditorStateContext } from '../../state/editor-context-value';
 import { useEditorState } from '../../state/editor-hooks';
 import { createInitialEditorState, editorReducer } from '../../state/editor-reducer';
@@ -29,7 +29,14 @@ function Probe() {
 
 function renderPanel() {
   function Harness() {
-    const [state, dispatch] = useReducer(editorReducer, undefined, createInitialEditorState);
+    // The startup preset moved to Default (Dec 3, 2026); these tests pin
+    // the Black project so their sparse-palette assertions keep the exact values
+    // they were written against. Startup behavior is top-bar.test.tsx.
+    const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+      ...createInitialEditorState(),
+      activePreset: 'black' as const,
+      project: findThemePreset('black').createProject(),
+    }));
     return (
       <EditorStateContext value={state}>
         <EditorDispatchContext value={dispatch}>

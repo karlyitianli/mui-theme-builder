@@ -58,8 +58,9 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
 ];
 
-// New projects start on Black (Karl's explicit choice, Nov 26, 2026).
-export const STARTUP_PRESET_ID: ThemePresetId = 'black';
+// New projects start on Default, MUI's stock theme (Karl's choice,
+// Dec 3, 2026, reversing the Nov 26, 2026 startup-on-Black decision).
+export const STARTUP_PRESET_ID: ThemePresetId = 'mui-default';
 
 export function findThemePreset(id: ThemePresetId): ThemePreset {
   return THEME_PRESETS.find((preset) => preset.id === id) ?? THEME_PRESETS[0];

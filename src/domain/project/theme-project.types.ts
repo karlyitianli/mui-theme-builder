@@ -42,6 +42,13 @@ export interface ThemeProjectV1 {
     textField?: TextFieldSettings;
     select?: SelectSettings;
   };
+  // Which styling baseline the theme builds on. undefined (every project
+  // saved before the field existed) means the shadcn-styled baseline. A
+  // 'stock-mui' project resolves to plain createTheme plus its stored
+  // values only: no baseline typography, component overrides, external
+  // labels, or dropdown-icon defaults (Karl's Dec 3, 2026 choice for the
+  // Default preset).
+  baseline?: 'shadcn' | 'stock-mui';
 }
 
 export type ThemeProject = ThemeProjectV1;
