@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ClickAwayListener, IconButton, Paper, Popper } from '@mui/material';
+import { ClickAwayListener, IconButton, Paper, Popper, Tooltip } from '@mui/material';
 
 import type { PreviewMode } from '../../state/editor-state.types';
 import { MuiLogomark } from './MuiLogomark';
 import { PaletteBrowser } from './PaletteBrowser';
+import { shellBorderForMode } from './shell-border';
 
 // The per-row MUI palette button (task 3.8): a small icon button
 // carrying the MUI logomark, sitting to the right of a color row's
@@ -15,6 +16,16 @@ import { PaletteBrowser } from './PaletteBrowser';
 // and closes the menu. The button and menu are builder chrome: they
 // render in the shell theme, and only the picked hex enters the
 // edited theme.
+//
+// The button reads as an outlined button (Karl, Dec 4, 2026): the
+// shell's border and button radius, transparent background, the
+// shell's standard hover gray, with the logomark inside; its hover
+// tooltip reads 'MUI colors' while the descriptive aria-label
+// ('Browse MUI palette for <label>') stays for accessibility. Its
+// open state lives here, beside the button element that anchors the
+// menu, so a row leaving the layout (its section collapsing) takes
+// the state with it and the menu can never be orphaned the way the
+// color picker could (see ColorRow's unmount cleanup).
 
 interface MuiPaletteButtonProps {
   label: string;
@@ -46,17 +57,25 @@ export function MuiPaletteButton({ label, mode, onPick }: MuiPaletteButtonProps)
 
   return (
     <>
-      <IconButton
-        aria-expanded={open}
-        aria-haspopup="true"
-        aria-label={`Browse MUI palette for ${label}`}
-        onClick={(event) => setAnchorEl(event.currentTarget)}
-        size="small"
-        sx={{ flexShrink: 0, ml: 0.5, p: 0.5 }}
-        title={`Browse MUI palette for ${label}`}
-      >
-        <MuiLogomark size={18} />
-      </IconButton>
+      <Tooltip title="MUI colors">
+        <IconButton
+          aria-expanded={open}
+          aria-haspopup="true"
+          aria-label={`Browse MUI palette for ${label}`}
+          onClick={(event) => setAnchorEl(event.currentTarget)}
+          size="small"
+          sx={{
+            bgcolor: 'transparent',
+            border: shellBorderForMode(mode),
+            borderRadius: '6px',
+            flexShrink: 0,
+            ml: 0.5,
+            p: 0.5,
+          }}
+        >
+          <MuiLogomark size={18} />
+        </IconButton>
+      </Tooltip>
       {open && anchorEl && (
         <Popper
           anchorEl={anchorEl}

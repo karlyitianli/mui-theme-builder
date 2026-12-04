@@ -63,10 +63,16 @@ function probePast(): number {
   return parsed.past;
 }
 
+// The row root is the nearest ancestor of the label that also holds
+// the row's value input: at the panel's wider widths that is the
+// label's own parent (one line); at the default 320px the rows stack
+// (Dec 4, 2026), so it is the two-line stack above the label's line.
 function rowElement(label: string): HTMLElement {
-  const row = screen.getByText(label).parentElement;
-  if (!row) throw new Error(`row for ${label} not found`);
-  return row;
+  const input = screen.getByLabelText(`${label} value`);
+  let el: HTMLElement | null = screen.getByText(label);
+  while (el && !el.contains(input)) el = el.parentElement;
+  if (!el) throw new Error(`row for ${label} not found`);
+  return el;
 }
 
 function openBrowser(rowLabel: string) {

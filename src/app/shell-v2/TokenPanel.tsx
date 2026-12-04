@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { Box, Divider, IconButton, InputBase, Menu, MenuItem, Stack, Typography } from '@mui/material';
 
 import { GREY_SHADES, resolveAction, resolveGrey } from '../../domain/palette-defaults';
@@ -29,13 +31,12 @@ import {
   type ResolvedSemanticColor,
   type ResolvedSurfaceColors,
 } from '../../theme/create-runtime-theme';
-import { PANEL_WIDTH_DEFAULT } from './panel-width';
+import { PANEL_STACKED_BREAKPOINT, PANEL_WIDTH_DEFAULT } from './panel-width';
 import { PillTab, SearchBox } from './primitives';
 import { shellBorderForMode } from './shell-border';
 import { ColorPicker } from './ColorPicker';
 import {
   formatStoredColor,
-  nextColorFormat,
   parseColorToStorage,
   readStoredColorFormat,
   storeColorFormat,
@@ -256,20 +257,60 @@ type TokenTab = (typeof tokenTabs)[number];
 // the reset stopped tracking it, so both items now name their preset.
 // The row shows the session's active preset from the editor state,
 // with that preset's swatch dots.
-function PresetRow({ mode }: { mode: PreviewMode }) {
+//
+// The menu itself was restyled after tweakcn's theme menu (Karl,
+// Dec 4, 2026): a search field on top filtering the presets by name,
+// a muted "Themes" section label, and one row per preset carrying
+// the same four dots the preset row shows, with the selected row
+// getting the menu's selected treatment and a Phosphor check at its
+// right. The menu paper is exactly as wide as the side panel (the
+// width TokenPanel receives), so it tracks panel drags. Karl
+// excluded tweakcn's theme count, its save affordance, and its
+// dark-mode and shuffle icons; the flow is unchanged, so choosing a
+// row still goes through requestPreset and its confirm.
+function PresetRow({ mode, width }: { mode: PreviewMode; width: number }) {
   const { activePreset } = useEditorState();
   const { cancelReset, confirmOpen, confirmPresetName, confirmReset, requestPreset } =
     useProjectReset();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [query, setQuery] = useState('');
   const preset = findThemePreset(activePreset);
+
+  const close = () => {
+    setAnchorEl(null);
+    setQuery('');
+  };
 
   // Both items go through requestPreset: the Black item used to ride the
   // plain reset, which tracked the startup preset, and since Dec 3, 2026
   // that preset is Default, so choosing Black must name itself.
   const choose = (id: ThemePresetId) => {
-    setAnchorEl(null);
+    close();
     requestPreset(id);
   };
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const visiblePresets =
+    normalizedQuery === ''
+      ? THEME_PRESETS
+      : THEME_PRESETS.filter((entry) => entry.name.toLowerCase().includes(normalizedQuery));
+
+  const dots = (colors: string[]) => (
+    <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center', flexShrink: 0 }}>
+      {colors.map((color, index) => (
+        <Box
+          key={index}
+          sx={{
+            bgcolor: color,
+            border: shellBorderForMode(mode),
+            borderRadius: '50%',
+            height: 12,
+            width: 12,
+          }}
+        />
+      ))}
+    </Stack>
+  );
 
   return (
     <>
@@ -289,31 +330,64 @@ function PresetRow({ mode }: { mode: PreviewMode }) {
           px: 1.5,
         }}
       >
-        <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center' }}>
-          {preset.dots.map((color, index) => (
-            <Box
-              key={index}
-              sx={{
-                bgcolor: color,
-                border: shellBorderForMode(mode),
-                borderRadius: '50%',
-                height: 12,
-                width: 12,
-              }}
-            />
-          ))}
-        </Stack>
+        {dots(preset.dots)}
         <Typography sx={{ fontSize: 14, lineHeight: '20px', ml: 1 }}>{preset.name}</Typography>
         <CaretDownIcon size={16} style={{ marginLeft: 'auto' }} />
       </Box>
-      <Menu anchorEl={anchorEl} onClose={() => setAnchorEl(null)} open={anchorEl !== null}>
-        {THEME_PRESETS.map((entry) => (
+      <Menu
+        anchorEl={anchorEl}
+        onClose={close}
+        open={anchorEl !== null}
+        slotProps={{ paper: { sx: { width } } }}
+      >
+        {/* The search field is a menu child, not an item: clicks and
+            keys stay inside it (the keydown stop keeps the menu
+            list's typeahead from stealing typed letters). */}
+        <Box
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          sx={{ px: 1, pb: 1 }}
+        >
+          <Box
+            sx={{
+              alignItems: 'center',
+              border: shellBorderForMode(mode),
+              borderRadius: '6px',
+              display: 'flex',
+              gap: 1,
+              height: 32,
+              px: 1.5,
+            }}
+          >
+            <MagnifyingGlassIcon color="var(--shell-palette-text-secondary)" size={14} />
+            <InputBase
+              inputProps={{ 'aria-label': 'Search themes' }}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search themes..."
+              sx={{ flex: 1, fontSize: 14, lineHeight: '20px' }}
+              value={query}
+            />
+          </Box>
+        </Box>
+        <Typography
+          color="text.secondary"
+          sx={{ fontSize: 12, fontWeight: 600, lineHeight: '15px', px: 2, pb: 0.5 }}
+        >
+          Themes
+        </Typography>
+        {visiblePresets.map((entry) => (
           <MenuItem
             key={entry.id}
             onClick={() => choose(entry.id)}
             selected={entry.id === activePreset}
           >
-            {entry.name}
+            {dots(entry.dots)}
+            <Typography sx={{ fontSize: 14, lineHeight: '20px', ml: 1 }}>
+              {entry.name}
+            </Typography>
+            {entry.id === activePreset && (
+              <CheckIcon size={16} style={{ marginLeft: 'auto' }} />
+            )}
           </MenuItem>
         ))}
       </Menu>
@@ -495,19 +569,23 @@ function ModeSegmented({
   );
 }
 
-// A color row: swatch and code-path label on the left, the value field
-// on the right, and the MUI palette button at the row's right edge
-// (task 3.8, MuiPaletteButton.tsx), which opens the palette menu for
-// this row and never the picker. The field is a real text input (task
-// 3.7), nominally 228px wide (3x the old display box) and flexing with
-// the row, so it spans the space the label leaves at the panel's wider
-// widths and shrinks instead of overflowing at the 240px minimum;
+// A color row, in two layouts switched by the panel's width (Karl,
+// Dec 4, 2026): inline, swatch and code-path label on the left, the
+// value field on the right, and the MUI palette button at the row's
+// right edge (task 3.8, MuiPaletteButton.tsx), which opens the
+// palette menu for this row and never the picker; and stacked, the
+// Action color rows' two-line shape (see ActionColorRow). The field
+// is a real text input (task 3.7), nominally 228px wide (3x the old
+// display box) and flexing with the row, so it spans the space the
+// label leaves at the panel's wider widths and shrinks instead of
+// overflowing at the 240px minimum;
 // hovering it shows the shell palette's action.hover gray, so the
 // field reads as clickable without taking any color from the project
 // theme (the panel is shell chrome). The field renders the stored
 // value under the shared format lens (color-format.ts): HEX, RGBA, or
-// HSLA, cycled from the picker and persisted as a UI preference, a
-// display conversion only that never rewrites the stored value.
+// HSLA, chosen in the picker's segmented control and persisted as a
+// UI preference, a display conversion only that never rewrites the
+// stored value.
 // Clicking the field opens the ColorPicker popover for this row (see
 // ColorPicker.tsx); the picker owns the draft and commits through the
 // same actions the old shell's PaletteInspector uses, semantic roles
@@ -526,10 +604,13 @@ function ModeSegmented({
 interface ColorRowProps extends ColorRowData {
   colorFormat: ColorDisplayFormat;
   onClosePicker: () => void;
-  onCycleColorFormat: () => void;
+  onSelectColorFormat: (format: ColorDisplayFormat) => void;
   onOpenPicker: (anchor: HTMLElement) => void;
   pickerAnchor: HTMLElement | null;
   pickerOpen: boolean;
+  // Below the panel breakpoint the row stacks (swatch and label on
+  // one line, field and palette button on the next); see TokenPanel.
+  stacked: boolean;
 }
 
 function ColorRow({
@@ -539,17 +620,39 @@ function ColorRow({
   kind,
   label,
   onClosePicker,
-  onCycleColorFormat,
+  onSelectColorFormat,
   onOpenPicker,
   pickerAnchor,
   pickerOpen,
   role,
   shade,
+  stacked,
   value,
   variant,
 }: ColorRowProps) {
   const { activeMode } = useEditorState();
   const dispatch = useEditorDispatch();
+
+  // The picker's open state and its anchor live in TokenPanel, but
+  // the anchor element lives in this row: if the row leaves the
+  // layout while its picker is open (its section collapses, above
+  // all), the popover would be left anchored to a detached node and
+  // Popper would place it at a garbage position when the row comes
+  // back. Closing on unmount makes that impossible whatever path
+  // removes the row; the refs keep the cleanup from firing when the
+  // picker simply moves to another row (this row stays mounted then,
+  // only its pickerOpen flag changes).
+  const pickerOpenRef = useRef(pickerOpen);
+  const onClosePickerRef = useRef(onClosePicker);
+  useEffect(() => {
+    pickerOpenRef.current = pickerOpen;
+    onClosePickerRef.current = onClosePicker;
+  });
+  useEffect(() => {
+    return () => {
+      if (pickerOpenRef.current) onClosePickerRef.current();
+    };
+  }, []);
 
   const commit = (color: string) => {
     if (kind === 'semantic') {
@@ -597,7 +700,7 @@ function ColorRow({
   // if it is open, since the typed value supersedes the picker's
   // draft. The field is keyed by the stored value and the format (the
   // OpacityRow pattern), so a commit from the picker, an undo, a
-  // scheme switch, or a format cycle re-seeds it with the value the
+  // scheme switch, or a format change re-seeds it with the value the
   // row now shows.
   const commitTypedText = (input: HTMLInputElement | HTMLTextAreaElement) => {
     const text = input.value.trim();
@@ -623,102 +726,146 @@ function ColorRow({
   const pinnedVariant =
     kind === 'semantic' && (variant === 'light' || variant === 'dark') && !auto;
 
-  return (
-    <Box sx={{ alignItems: 'center', display: 'flex', height: 32 }}>
-      <Box
-        sx={{
-          bgcolor: value,
-          border: shellBorderForMode(activeMode),
-          borderRadius: '6px',
-          flexShrink: 0,
-          height: 24,
-          width: 24,
+  // The row's pieces, shared by its two layouts (inline at the
+  // panel's wider widths, stacked below the breakpoint; see
+  // TokenPanel). Only the arrangement and the field's sizing differ:
+  // inline caps the field at its 228px nominal width and right-aligns
+  // it, stacked lets the field and the palette button span the full
+  // row width between them.
+  const swatch = (
+    <Box
+      sx={{
+        bgcolor: value,
+        border: shellBorderForMode(activeMode),
+        borderRadius: '6px',
+        flexShrink: 0,
+        height: 24,
+        width: 24,
+      }}
+    />
+  );
+  const labelText = (
+    <Typography
+      sx={{
+        fontSize: 14,
+        lineHeight: '20px',
+        ml: 1.5,
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+      title={label}
+    >
+      {label}
+    </Typography>
+  );
+  const autoMarker = auto ? (
+    <Typography
+      sx={{
+        color: 'text.secondary',
+        flexShrink: 0,
+        fontSize: 12,
+        lineHeight: '20px',
+        ml: 1,
+      }}
+    >
+      Auto
+    </Typography>
+  ) : null;
+  const resetButton = pinnedVariant ? (
+    <IconButton
+      aria-label={`Reset ${label} to auto`}
+      onClick={clearVariant}
+      size="small"
+      sx={{ color: 'text.secondary', flexShrink: 0, ml: 'auto', p: 0.5 }}
+      title={`Reset ${label} to auto`}
+    >
+      <ArrowCounterClockwiseIcon size={16} />
+    </IconButton>
+  ) : null;
+  const field = (
+    <Box
+      onClick={(event) => onOpenPicker(event.currentTarget)}
+      sx={{
+        alignItems: 'center',
+        border: shellBorderForMode(activeMode),
+        borderRadius: '6px',
+        display: 'flex',
+        height: 32,
+        px: 1,
+        '&:hover': { bgcolor: 'action.hover' },
+        ...(stacked
+          ? { flex: 1, minWidth: 0 }
+          : {
+              flex: '1 1 auto',
+              maxWidth: 228,
+              minWidth: 0,
+              ml: pinnedVariant ? 0.5 : 'auto',
+              width: 228,
+            }),
+      }}
+    >
+      <InputBase
+        key={`${value}|${colorFormat}`}
+        defaultValue={displayValue}
+        fullWidth
+        inputProps={{ 'aria-label': `${label} value` }}
+        onBlur={(event) => commitTypedText(event.target)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') commitTypedText(event.currentTarget);
         }}
-      />
-      <Typography
         sx={{
           fontSize: 14,
           lineHeight: '20px',
-          ml: 1.5,
-          minWidth: 0,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
+          '& input': { p: 0 },
         }}
-        title={label}
-      >
-        {label}
-      </Typography>
-      {auto && (
-        <Typography
-          sx={{
-            color: 'text.secondary',
-            flexShrink: 0,
-            fontSize: 12,
-            lineHeight: '20px',
-            ml: 1,
-          }}
-        >
-          Auto
-        </Typography>
-      )}
-      {pinnedVariant && (
-        <IconButton
-          aria-label={`Reset ${label} to auto`}
-          onClick={clearVariant}
-          size="small"
-          sx={{ color: 'text.secondary', flexShrink: 0, ml: 'auto', p: 0.5 }}
-          title={`Reset ${label} to auto`}
-        >
-          <ArrowCounterClockwiseIcon size={16} />
-        </IconButton>
-      )}
-      <Box
-        onClick={(event) => onOpenPicker(event.currentTarget)}
-        sx={{
-          alignItems: 'center',
-          border: shellBorderForMode(activeMode),
-          borderRadius: '6px',
-          display: 'flex',
-          flex: '1 1 auto',
-          height: 32,
-          maxWidth: 228,
-          minWidth: 0,
-          ml: pinnedVariant ? 0.5 : 'auto',
-          px: 1,
-          width: 228,
-          '&:hover': { bgcolor: 'action.hover' },
-        }}
-      >
-        <InputBase
-          key={`${value}|${colorFormat}`}
-          defaultValue={displayValue}
-          fullWidth
-          inputProps={{ 'aria-label': `${label} value` }}
-          onBlur={(event) => commitTypedText(event.target)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commitTypedText(event.currentTarget);
-          }}
-          sx={{
-            fontSize: 14,
-            lineHeight: '20px',
-            '& input': { p: 0, textAlign: 'center' },
-          }}
-        />
-      </Box>
-      <MuiPaletteButton label={label} mode={activeMode} onPick={commitPalettePick} />
-      {pickerOpen && pickerAnchor && (
-        <ColorPicker
-          anchorEl={pickerAnchor}
-          colorFormat={colorFormat}
-          label={label}
-          mode={activeMode}
-          onClose={onClosePicker}
-          onCommit={commit}
-          onCycleColorFormat={onCycleColorFormat}
-          value={value}
-        />
-      )}
+      />
+    </Box>
+  );
+  const paletteButton = (
+    <MuiPaletteButton label={label} mode={activeMode} onPick={commitPalettePick} />
+  );
+  const picker = pickerOpen && pickerAnchor && (
+    <ColorPicker
+      anchorEl={pickerAnchor}
+      colorFormat={colorFormat}
+      label={label}
+      mode={activeMode}
+      onClose={onClosePicker}
+      onCommit={commit}
+      onSelectColorFormat={onSelectColorFormat}
+      value={value}
+    />
+  );
+
+  if (stacked) {
+    return (
+      <Stack spacing={0.75}>
+        <Box sx={{ alignItems: 'center', display: 'flex' }}>
+          {swatch}
+          {labelText}
+          {autoMarker}
+          {resetButton}
+        </Box>
+        <Box sx={{ alignItems: 'center', display: 'flex' }}>
+          {field}
+          {paletteButton}
+        </Box>
+        {picker}
+      </Stack>
+    );
+  }
+
+  return (
+    <Box sx={{ alignItems: 'center', display: 'flex', height: 32 }}>
+      {swatch}
+      {labelText}
+      {autoMarker}
+      {resetButton}
+      {field}
+      {paletteButton}
+      {picker}
     </Box>
   );
 }
@@ -730,28 +877,37 @@ function ColorRow({
 interface ColorSectionProps extends ColorSectionData {
   colorFormat: ColorDisplayFormat;
   onClosePicker: () => void;
-  onCycleColorFormat: () => void;
+  onSelectColorFormat: (format: ColorDisplayFormat) => void;
   onOpenPicker: (rowKey: string, anchor: HTMLElement) => void;
   pickerAnchor: HTMLElement | null;
   pickerRowKey: string | null;
+  stacked: boolean;
 }
 
 function ColorSection({
   colorFormat,
   onClosePicker,
-  onCycleColorFormat,
+  onSelectColorFormat,
   onOpenPicker,
   pickerAnchor,
   pickerRowKey,
   rows,
+  stacked,
   title,
 }: ColorSectionProps) {
   const [expanded, setExpanded] = useState(true);
+  // Collapsing unmounts the rows, the open picker's anchor among
+  // them, so a collapse closes the picker in the same gesture (the
+  // row's own unmount cleanup in ColorRow is the backstop).
+  const toggleExpanded = () => {
+    if (expanded) onClosePicker();
+    setExpanded((previous) => !previous);
+  };
   return (
     <Stack spacing={1.5}>
       <Box
         aria-expanded={expanded}
-        onClick={() => setExpanded((previous) => !previous)}
+        onClick={toggleExpanded}
         role="button"
         sx={{ alignItems: 'center', cursor: 'pointer', display: 'flex' }}
       >
@@ -775,10 +931,11 @@ function ColorSection({
               {...row}
               colorFormat={colorFormat}
               onClosePicker={onClosePicker}
-              onCycleColorFormat={onCycleColorFormat}
+              onSelectColorFormat={onSelectColorFormat}
               onOpenPicker={(anchor) => onOpenPicker(rowKey, anchor)}
               pickerAnchor={pickerRowKey === rowKey ? pickerAnchor : null}
               pickerOpen={pickerRowKey === rowKey}
+              stacked={stacked}
             />
           );
         })}
@@ -846,10 +1003,13 @@ function OpacityRow({ label, opacityKey, value }: OpacityRowData) {
   );
 }
 
-// An Action color row: swatch and label on one line, the color string
-// in a full-width bordered field under it, the Other tab's easing-row
-// shape, with the row's MUI palette button (task 3.8) at the field's
-// right. The text field is deliberate, not a fallback: MUI's action
+// An Action color row: in its stacked layout, swatch and label on
+// one line, the color string in a full-width bordered field under
+// it, the Other tab's easing-row shape, with the row's MUI palette
+// button (task 3.8) at the field's right; at the panel's wider
+// widths it takes the ColorRow inline arrangement instead (one line,
+// the field capped at its 228px nominal width), without gaining a
+// picker. The text field is deliberate, not a fallback: MUI's action
 // defaults are alpha-bearing rgba strings (rgba(0, 0, 0, 0.04) and
 // kin), and this row's contract (task 3.6) is the verbatim string, so
 // converting them through the picker would change the resolved theme.
@@ -859,7 +1019,12 @@ function OpacityRow({ label, opacityKey, value }: OpacityRowData) {
 // since the exact string (an alpha's trailing zero, a three-digit
 // hex) is the stored value here. A palette pick is the one-commit
 // exception: it stores the swatch's hex through the same action.
-function ActionColorRow({ actionKey, label, value }: ColorRowData) {
+function ActionColorRow({
+  actionKey,
+  label,
+  stacked,
+  value,
+}: ColorRowData & { stacked: boolean }) {
   const { activeMode } = useEditorState();
   const dispatch = useEditorDispatch();
 
@@ -879,67 +1044,102 @@ function ActionColorRow({ actionKey, label, value }: ColorRowData) {
     dispatch({ type: 'set-action-color', mode: activeMode, key: actionKey, color: hex });
   };
 
+  const swatch = (
+    <Box
+      sx={{
+        bgcolor: value,
+        border: shellBorderForMode(activeMode),
+        borderRadius: '6px',
+        flexShrink: 0,
+        height: 24,
+        width: 24,
+      }}
+    />
+  );
+  const labelText = (
+    <Typography sx={{ fontSize: 14, lineHeight: '20px', ml: 1.5 }}>{label}</Typography>
+  );
+  const field = (
+    <Box
+      sx={{
+        alignItems: 'center',
+        bgcolor: 'background.paper',
+        border: shellBorderForMode(activeMode),
+        borderRadius: '6px',
+        display: 'flex',
+        height: 32,
+        minWidth: 0,
+        px: 1,
+        '&:hover': { bgcolor: 'action.hover' },
+        ...(stacked
+          ? { flex: 1 }
+          : { flex: '1 1 auto', maxWidth: 228, ml: 'auto', width: 228 }),
+      }}
+    >
+      <InputBase
+        key={value}
+        defaultValue={value}
+        fullWidth
+        inputProps={{ 'aria-label': `${label} value` }}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        sx={{ fontSize: 13, fontWeight: 500, lineHeight: '20px', '& input': { p: 0 } }}
+      />
+    </Box>
+  );
+  const paletteButton = (
+    <MuiPaletteButton label={label} mode={activeMode} onPick={pickFromPalette} />
+  );
+
+  if (!stacked) {
+    return (
+      <Box sx={{ alignItems: 'center', display: 'flex', height: 32 }}>
+        {swatch}
+        {labelText}
+        {field}
+        {paletteButton}
+      </Box>
+    );
+  }
+
   return (
     <Stack spacing={0.75}>
       <Box sx={{ alignItems: 'center', display: 'flex' }}>
-        <Box
-          sx={{
-            bgcolor: value,
-            border: shellBorderForMode(activeMode),
-            borderRadius: '6px',
-            flexShrink: 0,
-            height: 24,
-            width: 24,
-          }}
-        />
-        <Typography sx={{ fontSize: 14, lineHeight: '20px', ml: 1.5 }}>{label}</Typography>
+        {swatch}
+        {labelText}
       </Box>
       <Box sx={{ alignItems: 'center', display: 'flex' }}>
-        <Box
-          sx={{
-            alignItems: 'center',
-            bgcolor: 'background.paper',
-            border: shellBorderForMode(activeMode),
-            borderRadius: '6px',
-            display: 'flex',
-            flex: 1,
-            height: 32,
-            minWidth: 0,
-            px: 1,
-            '&:hover': { bgcolor: 'action.hover' },
-          }}
-        >
-          <InputBase
-            key={value}
-            defaultValue={value}
-            fullWidth
-            inputProps={{ 'aria-label': `${label} value` }}
-            onBlur={commit}
-            onKeyDown={onKeyDown}
-            sx={{ fontSize: 13, fontWeight: 500, lineHeight: '20px', '& input': { p: 0 } }}
-          />
-        </Box>
-        <MuiPaletteButton label={label} mode={activeMode} onPick={pickFromPalette} />
+        {field}
+        {paletteButton}
       </Box>
     </Stack>
   );
 }
 
-// The Action section: color rows through ActionColorRow and opacity
-// rows through OpacityRow. Collapse is local view state, like the
-// other Color sections.
-function ActionSection({ colorRows, opacityRows }: ActionSectionData) {
-  const [expanded, setExpanded] = useState(true);
+// A collapsible Color section header in the sections' shared shape:
+// the title, a caret that rotates away while collapsed, and the rows
+// under it. Collapse is local view state, like every Color section.
+function SectionShell({
+  children,
+  expanded,
+  onToggle,
+  title,
+}: {
+  children: ReactNode;
+  expanded: boolean;
+  onToggle: () => void;
+  title: string;
+}) {
   return (
     <Stack spacing={1.5}>
       <Box
         aria-expanded={expanded}
-        onClick={() => setExpanded((previous) => !previous)}
+        onClick={onToggle}
         role="button"
         sx={{ alignItems: 'center', cursor: 'pointer', display: 'flex' }}
       >
         <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: '20px' }}>
-          Action
+          {title}
         </Typography>
         <CaretDownIcon
           size={16}
@@ -949,11 +1149,50 @@ function ActionSection({ colorRows, opacityRows }: ActionSectionData) {
           }}
         />
       </Box>
-      {expanded &&
-        colorRows.map((row) => <ActionColorRow key={row.actionKey} {...row} />)}
-      {expanded &&
-        opacityRows.map((row) => <OpacityRow key={row.opacityKey} {...row} />)}
+      {expanded && children}
     </Stack>
+  );
+}
+
+// The Action section: the action color rows through ActionColorRow.
+// The opacity rows are their own section since Dec 4, 2026 (below).
+function ActionSection({
+  colorRows,
+  stacked,
+}: {
+  colorRows: ColorRowData[];
+  stacked: boolean;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <SectionShell
+      expanded={expanded}
+      onToggle={() => setExpanded((previous) => !previous)}
+      title="Action"
+    >
+      {colorRows.map((row) => (
+        <ActionColorRow key={row.actionKey} {...row} stacked={stacked} />
+      ))}
+    </SectionShell>
+  );
+}
+
+// The Action opacity section: the action group's opacity numbers,
+// split out of the Action section (Karl, Dec 4, 2026) so each section
+// holds one kind of row. The rows still write palette.action keys
+// through set-action-opacity; only their home in the panel moved.
+function ActionOpacitySection({ opacityRows }: { opacityRows: OpacityRowData[] }) {
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <SectionShell
+      expanded={expanded}
+      onToggle={() => setExpanded((previous) => !previous)}
+      title="Action opacity"
+    >
+      {opacityRows.map((row) => (
+        <OpacityRow key={row.opacityKey} {...row} />
+      ))}
+    </SectionShell>
   );
 }
 
@@ -964,15 +1203,14 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
   const [pickerRowKey, setPickerRowKey] = useState<string | null>(null);
   const [pickerAnchor, setPickerAnchor] = useState<HTMLElement | null>(null);
   // The color format lens (task 3.8): a UI preference like the panel
-  // width, persisted in localStorage, cycled from the picker's format
-  // switcher and shared by every picker-backed row's field.
+  // width, persisted in localStorage, chosen from the picker's
+  // segmented control and shared by every picker-backed row's field.
   const [colorFormat, setColorFormat] = useState<ColorDisplayFormat>(readStoredColorFormat);
   const palette = project.colorSchemes[activeMode].palette;
 
-  const cycleColorFormat = () => {
-    const next = nextColorFormat(colorFormat);
-    setColorFormat(next);
-    storeColorFormat(next);
+  const selectColorFormat = (format: ColorDisplayFormat) => {
+    setColorFormat(format);
+    storeColorFormat(format);
   };
 
   const openPicker = (rowKey: string, anchor: HTMLElement) => {
@@ -1029,9 +1267,9 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
     }))
     .filter((section) => section.rows.length > 0);
 
-  // The Action section filters by the same rule (name or value, with
-  // opacity values matched as their decimal text) and drops out when
-  // neither a color row nor an opacity row matches.
+  // The Action sections filter by the same rule (name or value, with
+  // opacity values matched as their decimal text), and each drops out
+  // when none of its own rows matches.
   const actionData = buildActionSection(palette, activeMode);
   const filteredAction: ActionSectionData =
     normalizedQuery === ''
@@ -1048,8 +1286,14 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
               String(row.value).includes(normalizedQuery),
           ),
         };
-  const actionVisible =
-    filteredAction.colorRows.length > 0 || filteredAction.opacityRows.length > 0;
+  const actionColorsVisible = filteredAction.colorRows.length > 0;
+  const actionOpacityVisible = filteredAction.opacityRows.length > 0;
+
+  // The Color rows' layout follows the panel's width: inline at or
+  // above the breakpoint, stacked below it (panel-width.ts). The
+  // width is the prop NewShell's drag state feeds in, so a drag
+  // flips the layout live at the crossing.
+  const stacked = width < PANEL_STACKED_BREAKPOINT;
 
   return (
     <Box
@@ -1064,7 +1308,7 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
         width,
       }}
     >
-      <PresetRow mode={activeMode} />
+      <PresetRow mode={activeMode} width={width} />
       <TokenTabList activeTab={activeTab} onSelect={handleSelectTab} />
       <Box sx={{ flex: 1, overflowY: 'auto', px: 1, pb: 2 }}>
         <SearchBox mode={activeMode} onChange={handleQuery} value={query} />
@@ -1080,13 +1324,19 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
                   {...section}
                   colorFormat={colorFormat}
                   onClosePicker={closePicker}
-                  onCycleColorFormat={cycleColorFormat}
+                  onSelectColorFormat={selectColorFormat}
                   onOpenPicker={openPicker}
                   pickerAnchor={pickerAnchor}
                   pickerRowKey={pickerRowKey}
+                  stacked={stacked}
                 />
               ))}
-              {actionVisible && <ActionSection {...filteredAction} />}
+              {actionColorsVisible && (
+                <ActionSection colorRows={filteredAction.colorRows} stacked={stacked} />
+              )}
+              {actionOpacityVisible && (
+                <ActionOpacitySection opacityRows={filteredAction.opacityRows} />
+              )}
             </Stack>
           </>
         )}

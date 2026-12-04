@@ -1,5 +1,5 @@
 import { useReducer } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { findThemePreset, type ThemeProject } from '../../domain/project';
@@ -92,13 +92,18 @@ describe('Color picker popover', () => {
     fireEvent.click(screen.getByLabelText('primary value'));
     expect(screen.getByTestId('color-picker-square')).toBeInTheDocument();
     expect(screen.getByTestId('color-picker-hue')).toBeInTheDocument();
+    expect(screen.getByTestId('color-picker-alpha')).toBeInTheDocument();
     expect(hexInput('primary').value).toBe('#171717');
-    // The format switcher (task 3.8) names the active format only:
-    // HEX until it is cycled (the cycle itself is covered in
-    // color-format.test.tsx).
-    expect(screen.getByText('HEX')).toBeInTheDocument();
-    expect(screen.queryByText('RGB')).not.toBeInTheDocument();
-    expect(screen.queryByText('HSL')).not.toBeInTheDocument();
+    expect((screen.getByLabelText('primary alpha value') as HTMLInputElement).value).toBe('1');
+    // The segmented control (Dec 4, 2026) names all three formats,
+    // with HEX pressed until another is chosen (the lens behaviour
+    // itself is covered in color-format.test.tsx). It replaces the
+    // task 3.8 in-field switcher, which named the active format only.
+    expect(screen.getByRole('button', { name: 'HEX' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'RGBA' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'HSLA' })).toHaveAttribute('aria-pressed', 'false');
+    // jsdom has no EyeDropper API, so the eyedropper button is hidden.
+    expect(screen.queryByLabelText('Pick color from screen')).not.toBeInTheDocument();
     // Opening alone edits nothing.
     expect(probePast()).toBe(0);
   });
@@ -176,6 +181,64 @@ describe('Color picker popover', () => {
     expect(screen.queryByLabelText('primary hex value')).not.toBeInTheDocument();
     expect(hexInput('error').value).toBe('#dc2626');
     expect(screen.getAllByTestId('color-picker-square')).toHaveLength(1);
+  });
+
+  it('an alpha slider drag commits the color with its alpha in one step', () => {
+    renderPanel();
+    fireEvent.click(screen.getByLabelText('primary value'));
+    const alpha = screen.getByTestId('color-picker-alpha');
+    stubRect(alpha, { height: 14, left: 0, top: 0, width: 200 });
+
+    fireEvent.pointerDown(alpha, { clientX: 100, clientY: 7 });
+    // Mid-drag the alpha field follows the draft; the project and the
+    // undo stack are untouched.
+    expect((screen.getByLabelText('primary alpha value') as HTMLInputElement).value).toBe('0.5');
+    expect(probePast()).toBe(0);
+
+    fireEvent.pointerUp(alpha, { clientX: 100, clientY: 7 });
+    expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe(
+      'rgba(23, 23, 23, 0.5)',
+    );
+    expect(probePast()).toBe(1);
+  });
+
+  it('the eyedropper commits the picked color in one step where the API exists', async () => {
+    class StubEyeDropper {
+      open() {
+        return Promise.resolve({ sRGBHex: '#2196f3' });
+      }
+    }
+    const windowWithDropper = window as unknown as { EyeDropper?: unknown };
+    windowWithDropper.EyeDropper = StubEyeDropper;
+    try {
+      renderPanel();
+      fireEvent.click(screen.getByLabelText('primary value'));
+      fireEvent.click(screen.getByLabelText('Pick color from screen'));
+      await waitFor(() => {
+        expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe('#2196f3');
+      });
+      expect(probePast()).toBe(1);
+      expect(hexInput('primary').value).toBe('#2196f3');
+    } finally {
+      delete windowWithDropper.EyeDropper;
+    }
+  });
+
+  it('collapsing the section closes the picker, and expanding does not bring it back', () => {
+    renderPanel();
+    fireEvent.click(screen.getByLabelText('text.primary value'));
+    expect(screen.getByTestId('color-picker-square')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Text'));
+    expect(screen.queryByTestId('color-picker-square')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Text'));
+    // The rows are back; the picker is not. Before the fix it
+    // reappeared anchored to the pre-collapse field element, which
+    // the collapse had detached, leaving it floating in a corner.
+    expect(screen.getByLabelText('text.primary value')).toBeInTheDocument();
+    expect(screen.queryByTestId('color-picker-square')).not.toBeInTheDocument();
+    expect(probePast()).toBe(0);
   });
 
   it("the picker opens with the active scheme's colors", () => {

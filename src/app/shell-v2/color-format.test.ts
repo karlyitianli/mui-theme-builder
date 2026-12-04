@@ -6,7 +6,6 @@ import {
   colorToStorageString,
   formatColor,
   formatStoredColor,
-  nextColorFormat,
   parseColor,
   parseColorToStorage,
   readStoredColorFormat,
@@ -107,15 +106,9 @@ describe('the storage rule', () => {
   });
 });
 
-describe('the format cycle and its persistence', () => {
+describe('the format preference and its persistence', () => {
   afterEach(() => {
     window.localStorage.removeItem(COLOR_FORMAT_STORAGE_KEY);
-  });
-
-  it('cycles HEX to RGBA to HSLA and back', () => {
-    expect(nextColorFormat('hex')).toBe('rgba');
-    expect(nextColorFormat('rgba')).toBe('hsla');
-    expect(nextColorFormat('hsla')).toBe('hex');
   });
 
   it('defaults to HEX when nothing is stored', () => {

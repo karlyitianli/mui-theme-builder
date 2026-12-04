@@ -62,6 +62,21 @@ describe('v2 top bar (Phase 4)', () => {
   // The shared test setup does not register Testing Library's automatic
   // cleanup, so unmount explicitly to keep each render isolated.
   afterEach(() => cleanup());
+
+  // The generated CSS rules (base and state variants) that apply to
+  // an element, gathered from the document's style tags filtered to
+  // the element's classes: the panel suites' way of pinning shell
+  // styling jsdom cannot lay out.
+  function rulesFor(el: HTMLElement): string {
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    const classes = Array.from(el.classList);
+    return css
+      .split('}')
+      .filter((chunk) => classes.some((cls) => chunk.includes(`.${cls}`)))
+      .join('}');
+  }
   beforeEach(() => downloadThemeMock.mockClear());
 
   // This test renders the whole shell (panel plus all preview cards)
@@ -141,6 +156,66 @@ describe('v2 top bar (Phase 4)', () => {
 
     const items = screen.getAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual(['Default', 'Black']);
+  });
+
+  // The preset menu's tweakcn-style restyle (Karl, Dec 4, 2026): a
+  // search field, a "Themes" section label, dot-and-name rows, the
+  // selected row's check, and a paper as wide as the side panel.
+  it('the preset menu searches themes by name', { timeout: 20000 }, () => {
+    renderWithShell(<TokenPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+    expect(screen.getByText('Themes')).toBeInTheDocument();
+    const search = screen.getByLabelText('Search themes');
+    expect(search).toHaveAttribute('placeholder', 'Search themes...');
+    fireEvent.change(search, { target: { value: 'bla' } });
+    expect(screen.getByRole('menuitem', { name: 'Black' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Default' })).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByRole('menuitem', { name: 'Default' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Black' })).toBeInTheDocument();
+  });
+
+  it(
+    'the preset menu marks the active preset with the selected treatment and a check',
+    { timeout: 20000 },
+    () => {
+      renderWithShell(<TokenPanel />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+      const selected = screen.getByRole('menuitem', { name: 'Default' });
+      expect(selected).toHaveClass('Mui-selected');
+      // The check is the row's only icon; the dots are plain boxes.
+      expect(selected.querySelector('svg')).not.toBeNull();
+      const other = screen.getByRole('menuitem', { name: 'Black' });
+      expect(other).not.toHaveClass('Mui-selected');
+      expect(other.querySelector('svg')).toBeNull();
+    },
+  );
+
+  it('the preset menu is as wide as the side panel', { timeout: 20000 }, () => {
+    renderWithShell(<TokenPanel width={500} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+    const list = screen.getByRole('menu');
+    const paper = list.closest('.MuiPaper-root');
+    if (!paper) throw new Error('menu paper not found');
+    expect(rulesFor(paper as HTMLElement)).toContain('width:500px');
+  });
+
+  it('the mode switch track fills green while dark mode is active', { timeout: 20000 }, () => {
+    renderWithShell(<PreviewArea />);
+
+    const toggle = screen.getByRole('switch', { name: 'Toggle preview mode' });
+    expect(rulesFor(toggle)).not.toContain('#64dd17');
+    fireEvent.click(toggle);
+    expect(screen.getByText('mode: dark')).toBeInTheDocument();
+    // MUI lightGreen A700, Karl's pick (Dec 4, 2026); light mode
+    // keeps the plain track, checked on the way back.
+    expect(rulesFor(toggle)).toContain('background-color:#64dd17');
+    fireEvent.click(toggle);
+    expect(screen.getByText('mode: light')).toBeInTheDocument();
+    expect(rulesFor(toggle)).not.toContain('#64dd17');
   });
 
   it('reset with edits asks first: Cancel keeps the edits, confirming returns to the default project', { timeout: 20000 }, async () => {

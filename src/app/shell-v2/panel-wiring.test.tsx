@@ -351,10 +351,17 @@ describe('TokenPanel wiring (Phase 5)', () => {
 describe('TokenPanel semantic color variants', () => {
   afterEach(() => cleanup());
 
+  // The row root is the nearest ancestor of the label that also
+  // holds the row's value input: at the panel's wider widths that is
+  // the label's own parent (one line); at the default 320px the rows
+  // stack (Dec 4, 2026), so it is the two-line stack above the
+  // label's line.
   function rowElement(label: string): HTMLElement {
-    const row = screen.getByText(label).parentElement;
-    if (!row) throw new Error(`row for ${label} not found`);
-    return row;
+    const input = screen.getByLabelText(`${label} value`);
+    let el: HTMLElement | null = screen.getByText(label);
+    while (el && !el.contains(input)) el = el.parentElement;
+    if (!el) throw new Error(`row for ${label} not found`);
+    return el;
   }
 
   // Like editHex: the row's field is located by its aria-label, which
@@ -431,10 +438,17 @@ describe('TokenPanel semantic color variants', () => {
 describe('TokenPanel Grey and Action sections (task 3.6)', () => {
   afterEach(() => cleanup());
 
+  // The row root is the nearest ancestor of the label that also
+  // holds the row's value input: at the panel's wider widths that is
+  // the label's own parent (one line); at the default 320px the rows
+  // stack (Dec 4, 2026), so it is the two-line stack above the
+  // label's line.
   function rowElement(label: string): HTMLElement {
-    const row = screen.getByText(label).parentElement;
-    if (!row) throw new Error(`row for ${label} not found`);
-    return row;
+    const input = screen.getByLabelText(`${label} value`);
+    let el: HTMLElement | null = screen.getByText(label);
+    while (el && !el.contains(input)) el = el.parentElement;
+    if (!el) throw new Error(`row for ${label} not found`);
+    return el;
   }
 
   function editRowHex(label: string, nextValue: string) {
@@ -533,7 +547,7 @@ describe('TokenPanel color labels and value inputs (task 3.7)', () => {
     );
   }
 
-  function renderPanel37() {
+  function renderPanel37(width?: number) {
     function Harness() {
       const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
         ...createInitialEditorState(),
@@ -543,7 +557,7 @@ describe('TokenPanel color labels and value inputs (task 3.7)', () => {
       return (
         <EditorStateContext value={state}>
           <EditorDispatchContext value={dispatch}>
-            <TokenPanel />
+            <TokenPanel width={width} />
             <Probe />
           </EditorDispatchContext>
         </EditorStateContext>
@@ -700,7 +714,11 @@ describe('TokenPanel color labels and value inputs (task 3.7)', () => {
   });
 
   it('the value field carries the 228px nominal width and flexes with the row', () => {
-    renderPanel37();
+    // The 228px nominal width is the inline layout's, so the panel
+    // renders above the stacked breakpoint (Dec 4, 2026); below it
+    // the field spans the full row width instead (see the responsive
+    // rows describe below).
+    renderPanel37(500);
     const rules = rulesFor(fieldBox('primary'));
     expect(rules).toContain('width:228px');
     expect(rules).toContain('max-width:228px');
@@ -731,5 +749,179 @@ describe('TokenPanel color labels and value inputs (task 3.7)', () => {
     // action.hover variable, never a project-theme color.
     expect(rules).toContain(':hover');
     expect(rules).toContain('background-color:var(--shell-palette-action-hover)');
+  });
+
+  it('the color value inputs are not center-aligned', () => {
+    renderPanel37();
+    // The picker-backed rows and the Action color rows alike: Karl
+    // had the values read centered (Dec 4, 2026) and asked for the
+    // centering removed, so no text-align:center rule may style
+    // either input. (The Action opacity fields are numeric and keep
+    // their centering; they are not color inputs.)
+    for (const label of ['primary', 'action.active']) {
+      const root = fieldInput(label).parentElement;
+      if (!root) throw new Error(`input root for ${label} not found`);
+      expect(rulesFor(root)).not.toContain('text-align:center');
+    }
+  });
+});
+
+// Responsive color rows and the Action opacity split (Karl, Dec 4,
+// 2026): every color row has two layouts switched by the panel's
+// width. At 440px and above the row is inline (swatch, label, field,
+// and palette button on one line); below it the row stacks, the
+// Action color rows' two-line shape, so the default 320px panel
+// renders stacked. jsdom has no layout, so the layouts are pinned
+// structurally (which line holds the field) and at the generated-CSS
+// level (the field's sizing rules), the panel suites' pattern. The
+// opacity rows, meanwhile, leave the Action section for their own
+// "Action opacity" section right after it.
+describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
+  afterEach(() => cleanup());
+
+  function Probe() {
+    const state = useEditorState();
+    return <div data-testid="probe-responsive">{JSON.stringify({ project: state.project })}</div>;
+  }
+
+  function renderPanelAt(width?: number) {
+    function Harness() {
+      const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+        ...createInitialEditorState(),
+        activePreset: 'black' as const,
+        project: findThemePreset('black').createProject(),
+      }));
+      return (
+        <EditorStateContext value={state}>
+          <EditorDispatchContext value={dispatch}>
+            <TokenPanel width={width} />
+            <Probe />
+          </EditorDispatchContext>
+        </EditorStateContext>
+      );
+    }
+    return render(<Harness />);
+  }
+
+  function probeProjectResponsive(): ThemeProject {
+    const parsed = JSON.parse(screen.getByTestId('probe-responsive').textContent ?? '{}') as {
+      project: ThemeProject;
+    };
+    return parsed.project;
+  }
+
+  // The line a row's label sits on: its parent element. Inline, that
+  // line also holds the field; stacked, the field is on the next line
+  // (the stack root one level up holds both).
+  function labelLine(label: string): HTMLElement {
+    const line = screen.getByText(label).parentElement;
+    if (!line) throw new Error(`label line for ${label} not found`);
+    return line;
+  }
+
+  function fieldBox(label: string): HTMLElement {
+    const input = screen.getByLabelText(`${label} value`);
+    const box = input.parentElement?.parentElement;
+    if (!box) throw new Error(`field box for ${label} not found`);
+    return box;
+  }
+
+  function rulesFor(el: HTMLElement): string {
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    const classes = Array.from(el.classList);
+    return css
+      .split('}')
+      .filter((chunk) => classes.some((cls) => chunk.includes(`.${cls}`)))
+      .join('}');
+  }
+
+  it('at 440px the rows are inline: label and field share one line', () => {
+    renderPanelAt(440);
+    for (const label of ['primary', 'text.primary', 'grey.500', 'action.active']) {
+      expect(labelLine(label).contains(screen.getByLabelText(`${label} value`))).toBe(true);
+    }
+  });
+
+  it('at 439px the rows are stacked: the field sits on its own line under the label', () => {
+    renderPanelAt(439);
+    for (const label of ['primary', 'text.primary', 'grey.500', 'action.active']) {
+      const line = labelLine(label);
+      const input = screen.getByLabelText(`${label} value`);
+      expect(line.contains(input)).toBe(false);
+      // The stack root above the label's line holds the field's line.
+      expect(line.parentElement?.contains(input)).toBe(true);
+    }
+  });
+
+  it('the default panel width renders stacked', () => {
+    renderPanelAt();
+    const input = screen.getByLabelText('primary value');
+    expect(labelLine('primary').contains(input)).toBe(false);
+  });
+
+  it('below the breakpoint the field spans the row instead of capping at 228px', () => {
+    renderPanelAt(439);
+    const rules = rulesFor(fieldBox('primary'));
+    expect(rules).not.toContain('max-width:228px');
+    expect(rules).toContain('flex:1');
+  });
+
+  it('the wide Action row keeps the verbatim-string contract and gains no picker', () => {
+    renderPanelAt(500);
+    const hover = screen.getByLabelText('action.hover value');
+    fireEvent.click(hover);
+    expect(screen.queryByTestId('color-picker-square')).not.toBeInTheDocument();
+    fireEvent.change(hover, { target: { value: 'rgba(0, 0, 0, 0.10)' } });
+    fireEvent.blur(hover);
+    // The exact string, trailing zero and all, is what lands.
+    expect(probeProjectResponsive().colorSchemes.light.palette?.action?.hover).toBe(
+      'rgba(0, 0, 0, 0.10)',
+    );
+  });
+
+  it('the Auto marker and the reset-to-auto control work in the stacked layout', () => {
+    renderPanelAt(320);
+    expect(screen.getAllByText('Auto')).toHaveLength(12);
+    fireEvent.click(screen.getByLabelText('Browse MUI palette for primary.light'));
+    fireEvent.click(screen.getByRole('button', { name: 'red 500 #f44336' }));
+    expect(screen.getByLabelText('Reset primary.light to auto')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Reset primary.light to auto'));
+    expect(screen.queryByLabelText('Reset primary.light to auto')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Auto')).toHaveLength(12);
+  });
+
+  it('the opacity rows form their own section, directly after Action', () => {
+    renderPanelAt();
+    const action = screen.getByText('Action');
+    const actionOpacity = screen.getByText('Action opacity');
+    expect(
+      action.compareDocumentPosition(actionOpacity) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByLabelText('action.hoverOpacity value')).toBeInTheDocument();
+    expect(screen.getByLabelText('action.active value')).toBeInTheDocument();
+  });
+
+  it('the Action and Action opacity sections collapse independently', () => {
+    renderPanelAt();
+    fireEvent.click(screen.getByText('Action'));
+    expect(screen.queryByLabelText('action.active value')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('action.hoverOpacity value')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Action opacity'));
+    expect(screen.queryByLabelText('action.hoverOpacity value')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Action'));
+    expect(screen.getByLabelText('action.active value')).toBeInTheDocument();
+    expect(screen.queryByLabelText('action.hoverOpacity value')).not.toBeInTheDocument();
+  });
+
+  it('an opacity edit in the split section still writes the action key', () => {
+    renderPanelAt();
+    const hoverOpacity = screen.getByLabelText('action.hoverOpacity value');
+    fireEvent.change(hoverOpacity, { target: { value: '0.5' } });
+    fireEvent.blur(hoverOpacity);
+    expect(probeProjectResponsive().colorSchemes.light.palette?.action?.hoverOpacity).toBe(0.5);
   });
 });

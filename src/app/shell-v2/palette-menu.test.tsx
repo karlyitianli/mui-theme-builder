@@ -66,6 +66,21 @@ function paletteButton(label: string): HTMLElement {
   return screen.getByLabelText(`Browse MUI palette for ${label}`);
 }
 
+// The generated CSS rules that style an element, gathered from the
+// document's style tags (the panel-wiring.test.tsx pattern): jsdom
+// has no layout, so the button's outline is pinned at the rule level
+// rather than by measuring boxes.
+function rulesFor(el: HTMLElement): string {
+  const css = Array.from(document.querySelectorAll('style'))
+    .map((tag) => tag.textContent ?? '')
+    .join('\n');
+  const classes = Array.from(el.classList);
+  return css
+    .split('}')
+    .filter((chunk) => classes.some((cls) => chunk.includes(`.${cls}`)))
+    .join('}');
+}
+
 describe('Per-row MUI palette button and menu (task 3.8)', () => {
   afterEach(() => cleanup());
 
@@ -143,6 +158,42 @@ describe('Per-row MUI palette button and menu (task 3.8)', () => {
     expect(probeProject().colorSchemes.light.palette?.action?.active).toBe('#2196f3');
     expect(probePast()).toBe(1);
     expect(screen.queryByTestId('mui-palette-list')).not.toBeInTheDocument();
+  });
+
+  it('the button tooltip reads MUI colors, over its descriptive aria-label', async () => {
+    renderPanel();
+    const button = paletteButton('primary');
+    fireEvent.mouseOver(button);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('MUI colors');
+    // The tooltip is the hover text only; the accessible name stays
+    // the descriptive one.
+    expect(button).toHaveAccessibleName('Browse MUI palette for primary');
+  });
+
+  it('the button carries the shell outline', () => {
+    renderPanel();
+    const rules = rulesFor(paletteButton('primary'));
+    // The shell's border for the light mode and its 6px button
+    // radius, on a transparent background (Karl, Dec 4, 2026).
+    expect(rules).toContain('border:1px solid rgba(0, 0, 0, 0.1)');
+    expect(rules).toContain('border-radius:6px');
+  });
+
+  it('collapsing the section closes the menu, and expanding does not bring it back', () => {
+    renderPanel();
+    fireEvent.click(paletteButton('text.primary'));
+    expect(screen.getByTestId('mui-palette-list')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Text'));
+    expect(screen.queryByTestId('mui-palette-list')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Text'));
+    // The menu's open state lives in the button itself, so the
+    // collapse took it with the row: unlike the color picker, there
+    // is no stale state to resurrect it on expand.
+    expect(screen.queryByTestId('mui-palette-list')).not.toBeInTheDocument();
+    expect(probePast()).toBe(0);
   });
 
   it('Escape closes the menu without committing', () => {

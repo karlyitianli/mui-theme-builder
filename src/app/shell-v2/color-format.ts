@@ -1,13 +1,13 @@
 // Display formats for color values in the Color panel and its picker
-// (task 3.8): HEX, RGBA, and HSLA, cycled by a toggle in the picker.
-// The format is a display lens and a UI preference only: it persists
-// in localStorage beside the panel width (panel-width.ts), drives how
-// the picker's field and every picker-backed panel input render their
-// stored value, and never rewrites a stored value by itself. A
-// committed edit stores hex when the color is opaque and rgba when it
-// carries alpha, so the exported theme stays idiomatic MUI (MUI's own
-// text and divider defaults are rgba strings) whatever lens the edit
-// was typed under.
+// (task 3.8): HEX, RGBA, and HSLA, chosen from the picker's segmented
+// control. The format is a display lens and a UI preference only: it
+// persists in localStorage beside the panel width (panel-width.ts),
+// drives how the picker's fields and every picker-backed panel input
+// render their stored value, and never rewrites a stored value by
+// itself. A committed edit stores hex when the color is opaque and
+// rgba when it carries alpha, so the exported theme stays idiomatic
+// MUI (MUI's own text and divider defaults are rgba strings) whatever
+// lens the edit was typed under.
 
 import { hexToHsv, hsvToHex } from './color-utils';
 import type { HsvColor } from './color-utils';
@@ -17,11 +17,6 @@ export type ColorDisplayFormat = 'hex' | 'rgba' | 'hsla';
 export const COLOR_FORMAT_ORDER: readonly ColorDisplayFormat[] = ['hex', 'rgba', 'hsla'];
 export const COLOR_FORMAT_DEFAULT: ColorDisplayFormat = 'hex';
 export const COLOR_FORMAT_STORAGE_KEY = 'mui-theme-builder:color-format';
-
-export function nextColorFormat(format: ColorDisplayFormat): ColorDisplayFormat {
-  const index = COLOR_FORMAT_ORDER.indexOf(format);
-  return COLOR_FORMAT_ORDER[(index + 1) % COLOR_FORMAT_ORDER.length];
-}
 
 export function readStoredColorFormat(): ColorDisplayFormat {
   try {
@@ -76,10 +71,16 @@ function parseAlpha(text: string | undefined, percent: string | undefined): numb
   return clampAlpha(percent === '%' ? value / 100 : value);
 }
 
-interface HslColor {
+export interface HslColor {
   h: number;
   s: number;
   l: number;
+}
+
+// The HSL channels of a parsed color (hue in degrees, saturation and
+// lightness in percent): the picker's HSLA fields read them.
+export function rgbaToHsl(color: RgbaColor): HslColor {
+  return rgbToHsl(color);
 }
 
 function rgbToHsl({ r, g, b }: RgbaColor): HslColor {

@@ -9,6 +9,13 @@ export const PANEL_WIDTH_MIN = 240;
 export const PANEL_WIDTH_MAX = 640;
 export const PANEL_WIDTH_STORAGE_KEY = 'mui-theme-builder:panel-width';
 
+// The Color panel's rows switch layouts at this width (Karl, Dec 4,
+// 2026): at or above it, a row fits the swatch, the longest code-path
+// label, a full value field, and the row's buttons on one line;
+// below it, rows stack into the two-line shape the Action color rows
+// already had. The default 320px panel therefore renders stacked.
+export const PANEL_STACKED_BREAKPOINT = 440;
+
 // Rounds to whole pixels and clamps into the resizable range; a
 // non-finite input (a corrupt stored value, a NaN drag delta) falls
 // back to the default.

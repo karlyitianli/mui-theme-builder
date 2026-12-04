@@ -10,13 +10,14 @@ import { projectToThemeOptions } from '../../theme/project-to-theme-options';
 import { COLOR_FORMAT_STORAGE_KEY } from './color-format';
 import { TokenPanel } from './TokenPanel';
 
-// The format cycle (task 3.8): the picker's switcher cycles HEX,
-// RGBA, HSLA as one display lens over the picker field and the panel
-// inputs, persists as a UI preference, and never rewrites a stored
-// value by itself; committed edits store hex when opaque and rgba
-// when alpha is present. The probe reads the undo stack length back,
-// so display-only changes are asserted to cost no undo step. The
-// pure conversions are pinned in color-format.test.ts.
+// The format lens (task 3.8): HEX, RGBA, HSLA as one display lens
+// over the picker's fields and the panel inputs, chosen from the
+// picker's segmented control (Dec 4, 2026; it replaced the in-field
+// switcher that cycled), persists as a UI preference, and never
+// rewrites a stored value by itself; committed edits store hex when
+// opaque and rgba when alpha is present. The probe reads the undo
+// stack length back, so display-only changes are asserted to cost no
+// undo step. The pure conversions are pinned in color-format.test.ts.
 function Probe() {
   const state = useEditorState();
   return (
@@ -76,39 +77,48 @@ function pickerInput(label: string): HTMLInputElement {
   return screen.getByLabelText(`${label} hex value`) as HTMLInputElement;
 }
 
-function cycleFormat() {
-  fireEvent.click(screen.getByLabelText(/Switch color format, currently/));
+function pickerField(label: string, field: string): HTMLInputElement {
+  return screen.getByLabelText(`${label} ${field} value`) as HTMLInputElement;
 }
 
-describe('Color format cycle (task 3.8)', () => {
+function selectFormat(name: 'HEX' | 'RGBA' | 'HSLA') {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+describe('Color format lens (task 3.8)', () => {
   afterEach(() => {
     cleanup();
     window.localStorage.removeItem(COLOR_FORMAT_STORAGE_KEY);
   });
 
-  it('cycling the format drives the picker field and the panel display together, editing nothing', () => {
+  it('choosing a format drives the picker fields and the panel display together, editing nothing', () => {
     renderBlack();
     expect(panelInput('primary').value).toBe('#171717');
 
     fireEvent.click(panelInput('primary'));
     expect(pickerInput('primary').value).toBe('#171717');
 
-    cycleFormat();
-    expect(screen.getByText('RGBA')).toBeInTheDocument();
-    expect(pickerInput('primary').value).toBe('rgba(23, 23, 23, 1)');
+    selectFormat('RGBA');
+    expect(screen.getByRole('button', { name: 'RGBA' })).toHaveAttribute('aria-pressed', 'true');
+    expect(pickerField('primary', 'red').value).toBe('23');
+    expect(pickerField('primary', 'green').value).toBe('23');
+    expect(pickerField('primary', 'blue').value).toBe('23');
+    expect(pickerField('primary', 'alpha').value).toBe('1');
     expect(panelInput('primary').value).toBe('rgba(23, 23, 23, 1)');
 
-    cycleFormat();
-    expect(screen.getByText('HSLA')).toBeInTheDocument();
-    expect(pickerInput('primary').value).toBe('hsla(0, 0%, 9%, 1)');
+    selectFormat('HSLA');
+    expect(pickerField('primary', 'hue').value).toBe('0');
+    expect(pickerField('primary', 'saturation').value).toBe('0');
+    expect(pickerField('primary', 'lightness').value).toBe('9');
+    expect(pickerField('primary', 'alpha').value).toBe('1');
     expect(panelInput('primary').value).toBe('hsla(0, 0%, 9%, 1)');
 
-    cycleFormat();
+    selectFormat('HEX');
     expect(pickerInput('primary').value).toBe('#171717');
     expect(panelInput('primary').value).toBe('#171717');
 
-    // Three cycles of pure display: no edit, no undo step, and the
-    // stored project is untouched.
+    // Three format changes of pure display: no edit, no undo step,
+    // and the stored project is untouched.
     expect(probePast()).toBe(0);
     expect(probeProject().colorSchemes.light.palette?.primary?.main).toBeUndefined();
   });
@@ -116,7 +126,7 @@ describe('Color format cycle (task 3.8)', () => {
   it('persists the format across a remount', () => {
     const first = renderBlack();
     fireEvent.click(panelInput('primary'));
-    cycleFormat();
+    selectFormat('RGBA');
     expect(panelInput('primary').value).toBe('rgba(23, 23, 23, 1)');
     expect(window.localStorage.getItem(COLOR_FORMAT_STORAGE_KEY)).toBe('rgba');
     first.unmount();
@@ -124,8 +134,8 @@ describe('Color format cycle (task 3.8)', () => {
     renderBlack();
     expect(panelInput('primary').value).toBe('rgba(23, 23, 23, 1)');
     fireEvent.click(panelInput('primary'));
-    expect(pickerInput('primary').value).toBe('rgba(23, 23, 23, 1)');
-    expect(screen.getByText('RGBA')).toBeInTheDocument();
+    expect(pickerField('primary', 'red').value).toBe('23');
+    expect(screen.getByRole('button', { name: 'RGBA' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it("the Default preset's rgba text row displays 8-digit hex in HEX mode while its stored and exported value stays rgba", () => {
@@ -146,36 +156,36 @@ describe('Color format cycle (task 3.8)', () => {
     expect(schemes.light?.palette?.text?.primary).toBe('rgba(0, 0, 0, 0.87)');
   });
 
-  it('an edit typed in the picker in HSLA mode stores per the storage rule', () => {
+  it('an edit typed in the picker fields in HSLA mode stores per the storage rule', () => {
     renderBlack();
     fireEvent.click(panelInput('primary'));
-    cycleFormat();
-    cycleFormat();
-    expect(pickerInput('primary').value).toBe('hsla(0, 0%, 9%, 1)');
+    selectFormat('HSLA');
+    expect(pickerField('primary', 'lightness').value).toBe('9');
 
-    fireEvent.change(pickerInput('primary'), {
-      target: { value: 'hsla(240, 100%, 50%, 0.5)' },
-    });
-    fireEvent.blur(pickerInput('primary'));
+    fireEvent.change(pickerField('primary', 'hue'), { target: { value: '240' } });
+    fireEvent.change(pickerField('primary', 'saturation'), { target: { value: '100' } });
+    fireEvent.change(pickerField('primary', 'lightness'), { target: { value: '50' } });
+    fireEvent.change(pickerField('primary', 'alpha'), { target: { value: '0.5' } });
+    fireEvent.blur(pickerField('primary', 'alpha'));
     expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe(
       'rgba(0, 0, 255, 0.5)',
     );
     expect(probePast()).toBe(1);
 
-    fireEvent.change(pickerInput('primary'), {
-      target: { value: 'hsla(120, 100%, 25%, 1)' },
-    });
-    fireEvent.blur(pickerInput('primary'));
+    fireEvent.change(pickerField('primary', 'hue'), { target: { value: '120' } });
+    fireEvent.change(pickerField('primary', 'lightness'), { target: { value: '25' } });
+    fireEvent.change(pickerField('primary', 'alpha'), { target: { value: '1' } });
+    fireEvent.blur(pickerField('primary', 'alpha'));
     expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe('#008000');
     expect(probePast()).toBe(2);
   });
 
   it('a panel input accepts a typed value in the active format and stores per the rule', () => {
     renderBlack();
-    // Put the lens in HSLA from the picker's switcher, then close it.
+    // Put the lens in HSLA from the picker's segmented control, then
+    // close it.
     fireEvent.click(panelInput('primary'));
-    cycleFormat();
-    cycleFormat();
+    selectFormat('HSLA');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('color-picker-square')).not.toBeInTheDocument();
 
