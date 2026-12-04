@@ -7,7 +7,7 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
 import { MoonIcon } from '@phosphor-icons/react/dist/csr/Moon';
 import { SunIcon } from '@phosphor-icons/react/dist/csr/Sun';
-import { Box, Button, Card, IconButton, Link, Stack, Typography } from '@mui/material';
+import { Box, Button, Card, IconButton, Link, MenuItem, Select, Stack, Typography } from '@mui/material';
 
 import { GeneratedCodeDrawer } from '../../generator/GeneratedCodeDrawer';
 import { PreviewBoundary } from '../../preview/PreviewBoundary';
@@ -21,6 +21,7 @@ import {
 } from './component-registry';
 import { PillTab, SearchBox } from './primitives';
 import { shellBorderForMode } from './shell-border';
+import { DEFAULT_TEMPLATE_ID, TEMPLATE_ENTRIES } from './templates/template-registry';
 import { ResetProjectDialog } from './reset-project-dialog';
 import { useProjectReset } from './use-project-reset';
 
@@ -34,7 +35,11 @@ import { useProjectReset } from './use-project-reset';
 // Phase 3 made the preview area real: the Components tab renders the
 // component registry (component-registry.tsx) as pure preview cards
 // grouped under collapsible category headers, the search box filters the
-// registry by name, and the Templates tab shows four stub cards.
+// registry by name, and the Templates tab showed four stub cards.
+// Tasks 2.5 and 2.6 (Dec 3, 2026) replaced the stubs with a picker
+// over the template registry (templates/template-registry.tsx): the
+// picker is shell chrome, and the selected template renders beneath
+// it inside its own PreviewProvider, under the project theme.
 //
 // The shell insulation (Nov 25, 2026) split the styling ownership in
 // this area: the frame, top bar, tabs, headings, and search render
@@ -180,8 +185,7 @@ function PreviewTabs({ active, onChange }: PreviewTabsProps) {
 
 interface CardShellProps {
   children: ReactNode;
-  // Registry cards pass their MUI documentation URL (task 3.2); the
-  // Templates stubs pass none and get no link.
+  // Registry cards pass their MUI documentation URL (task 3.2).
   docsUrl?: string;
   title: string;
 }
@@ -383,24 +387,46 @@ function ComponentsView() {
   );
 }
 
-const TEMPLATE_STUBS = ['Sign up', 'Dashboard', 'Marketing', 'Checkout'];
-
+// The Templates tab (tasks 2.6 and 2.5, Dec 3, 2026): a shell-styled
+// picker over the template registry, with the selected template
+// rendered beneath it. The picker itself is chrome, so it renders
+// under the shell theme like the panels' Selects; only the rendered
+// template takes the project theme, through its own PreviewProvider
+// (the PreviewCard pattern). Templates without a component yet are
+// listed with a [coming soon] suffix and disabled. Dashboard is the
+// default selection; until its port (task 2.3) lands, its registry
+// entry points at a placeholder card.
 function TemplatesView() {
+  const { activeMode, project } = useEditorState();
+  const [selectedId, setSelectedId] = useState(DEFAULT_TEMPLATE_ID);
+  const selected =
+    TEMPLATE_ENTRIES.find((entry) => entry.id === selectedId) ?? TEMPLATE_ENTRIES[0];
+  const SelectedTemplate = selected.component;
+
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gap: 1.5,
-        gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
-      }}
-    >
-      {TEMPLATE_STUBS.map((name) => (
-        <CardShell key={name} title={name}>
-          <Typography color="text.secondary" sx={{ fontSize: 14, lineHeight: '20px' }}>
-            Not built yet
-          </Typography>
-        </CardShell>
-      ))}
+    <Box>
+      <Select
+        inputProps={{ 'aria-label': 'Template' }}
+        onChange={(event) => setSelectedId(event.target.value)}
+        size="small"
+        sx={{ fontSize: 14, fontWeight: 500, height: 30, minWidth: 260 }}
+        value={selected.id}
+      >
+        {TEMPLATE_ENTRIES.map((entry) => (
+          <MenuItem disabled={!entry.component} key={entry.id} value={entry.id}>
+            {entry.component ? entry.name : `${entry.name} [coming soon]`}
+          </MenuItem>
+        ))}
+      </Select>
+      {SelectedTemplate && (
+        <Box sx={{ mt: 1.5 }}>
+          <PreviewBoundary>
+            <PreviewProvider mode={activeMode} project={project}>
+              <SelectedTemplate />
+            </PreviewProvider>
+          </PreviewBoundary>
+        </Box>
+      )}
     </Box>
   );
 }

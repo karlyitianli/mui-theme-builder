@@ -1,6 +1,8 @@
 import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles';
 
+import { dashboardContainedPrimaryRecipe } from '../../domain/components/button-recipe';
 import type { PreviewMode } from '../../state/editor-state.types';
+import { containedPrimaryVariantForMode } from '../../theme/component-adapters/button-adapter';
 import { externalLabelComponents } from '../../theme/external-label-components';
 import { mergeThemeComponents } from '../../theme/merge-theme-components';
 import { paletteSettingsToMui } from '../../theme/palette-adapter';
@@ -92,6 +94,18 @@ export function createShellTheme(mode: PreviewMode): Theme {
     // foundations menu elevation owns the Menu shadow now. Without
     // this line the chrome's dropdowns would fall back to MUI's
     // elevation-8 shadow and token work would have restyled the shell.
+    //
+    // The MuiButton variant below is Karl's Dec 3, 2026 extension of
+    // task 1.6: the shell's own contained primary buttons (the top
+    // bar's Export button, the export drawer's Download button)
+    // carry the same Dashboard recipe as the Black preset. This is a
+    // deliberate change to the shell's own prescribed button style,
+    // not project leakage: the values are the fixed recipe constants
+    // from domain/components/button-recipe.ts, the theme still reads
+    // nothing from the project, and the insulation rule stands. The
+    // shell theme is built per mode, so the recipe's flip is the
+    // mode's own block as the base style (the dark block when this
+    // theme is the dark one), with no scheme selector involved.
     components: mergeThemeComponents(scopedComponents, {
       MuiMenu: {
         styleOverrides: {
@@ -99,6 +113,9 @@ export function createShellTheme(mode: PreviewMode): Theme {
             boxShadow: '0 8px 24px rgb(0 0 0 / 0.12)',
           },
         },
+      },
+      MuiButton: {
+        variants: [containedPrimaryVariantForMode(dashboardContainedPrimaryRecipe(), mode)],
       },
     }),
   });

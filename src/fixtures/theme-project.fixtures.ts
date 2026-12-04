@@ -33,6 +33,12 @@ export const customizedProjectFixture = {
   },
   components: {
     button: {
+      // The customized project starts from the Black factory, so it
+      // keeps Black's contained primary recipe (task 1.6) alongside
+      // the user's own Button settings: a settings edit layers onto
+      // the preset's project data rather than replacing it.
+      containedPrimaryRecipe:
+        createDefaultProject(FIXED_DATE).components?.button?.containedPrimaryRecipe,
       defaultProps: { disableElevation: true, variant: 'contained' },
       style: { textTransform: 'none', fontWeight: 600 },
     },

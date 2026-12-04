@@ -347,6 +347,84 @@ describe('preset rename and saved projects', () => {
   });
 });
 
+// Task 1.6 (Dec 3, 2026): Black's contained primary button recipe,
+// ported from the MUI Dashboard template's "Get the discount" button
+// (mui/material-ui v9.6.0, shared-theme/customizations/inputs.tsx,
+// the MuiButton contained primary variant; gray scale resolved from
+// themePrimitives.ts in the same folder). Black only: the recipe is
+// project data the Black factory stores and the Default factory omits,
+// so Default's options must contain none of it. (Re-pinned Dec 3, 2026
+// after Karl's baseline flag: the Default preset now builds on the
+// stock-mui path in projectToThemeOptions, and the exclusion still
+// holds there because the recipe is absent from its project data; the
+// adapter emits the variant only when the data is present.) Preview
+// and export both build from
+// projectToThemeOptions, so pinning the options pins both.
+describe('Black contained primary button recipe (task 1.6)', () => {
+  it('Black options carry the recipe as a MuiButton contained primary variant, both schemes', () => {
+    const options = projectToThemeOptions(createDefaultProject());
+    const button = options.components?.MuiButton as {
+      variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
+    };
+    expect(button.variants).toEqual([
+      {
+        props: { color: 'primary', variant: 'contained' },
+        style: {
+          // Light scheme: white text on the dark gradient (gray 900
+          // base, gray 700 to gray 800 gradient, gray 700 border,
+          // gray 600 top inset, black bottom inset), no drop shadow.
+          color: 'white',
+          backgroundColor: 'hsl(220, 35%, 3%)',
+          backgroundImage:
+            'linear-gradient(to bottom, hsl(220, 20%, 25%), hsl(220, 30%, 6%))',
+          boxShadow:
+            'inset 0 1px 0 hsl(220, 20%, 35%), inset 0 -1px 0 1px hsl(220, 0%, 0%)',
+          border: '1px solid hsl(220, 20%, 25%)',
+          '&:hover': {
+            backgroundColor: 'hsl(220, 20%, 25%)',
+            backgroundImage: 'none',
+            boxShadow: 'none',
+          },
+          '&:active': { backgroundColor: 'hsl(220, 30%, 6%)' },
+          // Dark scheme, under the selector key applyStyles('dark')
+          // produces for this builder's colorSchemeSelector: the
+          // mirror flip, dark text on the light gradient (gray 50
+          // base, gray 100 to gray 50 gradient, gray 50 border, the
+          // source's literal hsl(220, 30%, 80%) bottom inset).
+          '*:where([data-dark]) &': {
+            color: 'black',
+            backgroundColor: 'hsl(220, 35%, 97%)',
+            backgroundImage:
+              'linear-gradient(to bottom, hsl(220, 30%, 94%), hsl(220, 35%, 97%))',
+            boxShadow: 'inset 0 -1px 0 hsl(220, 30%, 80%)',
+            border: '1px solid hsl(220, 35%, 97%)',
+            '&:hover': {
+              backgroundColor: 'hsl(220, 20%, 80%)',
+              backgroundImage: 'none',
+              boxShadow: 'none',
+            },
+            '&:active': { backgroundColor: 'hsl(220, 20%, 65%)' },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('Default options contain none of the recipe', () => {
+    const options = projectToThemeOptions(createMuiDefaultProject());
+    const button = options.components?.MuiButton as Record<string, unknown>;
+    expect('variants' in button).toBe(false);
+    expect(JSON.stringify(options.components)).not.toContain('hsl(220');
+  });
+
+  it('the Black export carries the recipe and the Default export does not', () => {
+    const blackExport = emitThemeTsx(createDefaultProject());
+    expect(blackExport).toContain("backgroundColor: 'hsl(220, 35%, 3%)'");
+    expect(blackExport).toContain("backgroundColor: 'hsl(220, 35%, 97%)'");
+    expect(blackExport).toContain("'*:where([data-dark]) &'");
+    expect(emitThemeTsx(createMuiDefaultProject())).not.toContain('hsl(220');
+  });
+});
 // The Default preset resolves to plain createTheme: Karl's Dec 3, 2026
 // choice ("truly", buttons included). The oracle is MUI's own
 // createTheme called with no options.

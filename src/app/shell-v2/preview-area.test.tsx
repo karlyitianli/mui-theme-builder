@@ -9,7 +9,8 @@ import { PreviewArea } from './PreviewArea';
 
 // Phase 3: the preview area renders the component registry as pure
 // preview cards under collapsible category headers, the search box
-// filters by name, and the Templates tab shows stubs.
+// filters by name, and the Templates tab carries the template picker
+// (task 2.6; the stubs it replaced were removed by task 2.5).
 function renderPreviewArea(state?: EditorState) {
   const initialState = state ?? createInitialEditorState();
   return render(
@@ -88,14 +89,43 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.getByText('Text Field')).toBeInTheDocument();
   });
 
-  it('shows the four template stubs on the Templates tab', { timeout: 20000 }, () => {
+  it('shows the template picker with Dashboard selected by default and its placeholder rendered', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
-    for (const name of ['Sign up', 'Dashboard', 'Marketing', 'Checkout']) {
-      expect(screen.getByText(name)).toBeInTheDocument();
-    }
-    expect(screen.getAllByText('Not built yet')).toHaveLength(4);
+    // Dashboard is the default selection, and its placeholder renders
+    // beneath the picker until the port (task 2.3) replaces it.
+    expect(
+      screen.getByText('The Dashboard template port is in progress.'),
+    ).toBeInTheDocument();
+    // The stub cards are gone (task 2.5): no "Not built yet" copy and
+    // none of the other stub titles as cards. (The picker lists the
+    // templates only inside its dropdown options, checked below.)
+    expect(screen.queryByText('Not built yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sign up')).not.toBeInTheDocument();
+    expect(screen.queryByText('Marketing')).not.toBeInTheDocument();
+    expect(screen.queryByText('Checkout')).not.toBeInTheDocument();
     expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
+  });
+
+  it('lists all eight free templates in mui.com order in the picker, the unbuilt seven disabled as coming soon', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Template' }));
+    const options = screen.getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Dashboard',
+      'Marketing page [coming soon]',
+      'Checkout [coming soon]',
+      'Sign-in [coming soon]',
+      'Sign-in side [coming soon]',
+      'Sign-up [coming soon]',
+      'Blog [coming soon]',
+      'CRUD dashboard [coming soon]',
+    ]);
+    expect(options[0]).not.toHaveAttribute('aria-disabled', 'true');
+    for (const option of options.slice(1)) {
+      expect(option).toHaveAttribute('aria-disabled', 'true');
+    }
   });
 });
 

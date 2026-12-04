@@ -247,6 +247,42 @@ export const theme = createTheme({
           padding: '10px 20px',
         },
       },
+      variants: [{
+        props: {
+          color: 'primary',
+          variant: 'contained',
+        },
+        style: {
+          color: 'white',
+          backgroundColor: 'hsl(220, 35%, 3%)',
+          backgroundImage: 'linear-gradient(to bottom, hsl(220, 20%, 25%), hsl(220, 30%, 6%))',
+          boxShadow: 'inset 0 1px 0 hsl(220, 20%, 35%), inset 0 -1px 0 1px hsl(220, 0%, 0%)',
+          border: '1px solid hsl(220, 20%, 25%)',
+          '&:hover': {
+            backgroundColor: 'hsl(220, 20%, 25%)',
+            backgroundImage: 'none',
+            boxShadow: 'none',
+          },
+          '&:active': {
+            backgroundColor: 'hsl(220, 30%, 6%)',
+          },
+          '*:where([data-dark]) &': {
+            color: 'black',
+            backgroundColor: 'hsl(220, 35%, 97%)',
+            backgroundImage: 'linear-gradient(to bottom, hsl(220, 30%, 94%), hsl(220, 35%, 97%))',
+            boxShadow: 'inset 0 -1px 0 hsl(220, 30%, 80%)',
+            border: '1px solid hsl(220, 35%, 97%)',
+            '&:hover': {
+              backgroundColor: 'hsl(220, 20%, 80%)',
+              backgroundImage: 'none',
+              boxShadow: 'none',
+            },
+            '&:active': {
+              backgroundColor: 'hsl(220, 20%, 65%)',
+            },
+          },
+        },
+      }],
     },
     MuiOutlinedInput: {
       styleOverrides: {

@@ -1,3 +1,4 @@
+import { dashboardContainedPrimaryRecipe } from '../components/button-recipe';
 import {
   DEFAULT_BREAKPOINTS,
   DEFAULT_CARD_BORDER_RADIUS,
@@ -68,6 +69,21 @@ export function createDefaultProject(now = new Date()): ThemeProjectV1 {
         easing: { ...DEFAULT_TRANSITION_EASING },
       },
       zIndex: { ...DEFAULT_Z_INDEX },
+    },
+    // Black's contained primary button recipe (task 1.6, Karl's
+    // Dec 3, 2026 decision): the MUI Dashboard template's "Get the
+    // discount" button, stored as project data like every other
+    // preset value. The values and their source citation live in
+    // domain/components/button-recipe.ts, which the app shell's
+    // theme also consumes (Karl extended the recipe to the shell
+    // the same day). Only Black stores the recipe: the Default
+    // preset's factory omits it, so Default's buttons keep MUI's
+    // own contained primary styling plus the shared baseline, and
+    // the baseline itself is untouched.
+    components: {
+      button: {
+        containedPrimaryRecipe: dashboardContainedPrimaryRecipe(),
+      },
     },
   };
 }

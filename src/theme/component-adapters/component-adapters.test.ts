@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ButtonContainedPrimaryRecipe } from '../../domain/components/button.types';
 import type { ThemeProject } from '../../domain/project';
 import { defaultProjectFixture } from '../../fixtures/theme-project.fixtures';
 import { projectToThemeOptions } from '../project-to-theme-options';
@@ -142,5 +143,83 @@ describe('merged theme options keep earlier defaultProps (task 1.2)', () => {
       size: 'medium',
       variant: 'outlined',
     });
+  });
+});
+
+// Task 1.6 (PROJECT_STATUS.md): a stored contained primary recipe
+// becomes a MuiButton theme variant. The translation is pinned with
+// marker values here; the real recipe values are pinned at the
+// options level in theme-presets.test.ts.
+describe('buttonSettingsToMui contained primary recipe (task 1.6)', () => {
+  const recipe: ButtonContainedPrimaryRecipe = {
+    light: {
+      color: 'light-text',
+      backgroundColor: 'light-bg',
+      backgroundImage: 'light-gradient',
+      border: 'light-border',
+      boxShadow: 'light-shadow',
+      hover: {
+        backgroundColor: 'light-hover-bg',
+        backgroundImage: 'none',
+        boxShadow: 'none',
+      },
+      active: { backgroundColor: 'light-active-bg' },
+    },
+    dark: {
+      color: 'dark-text',
+      backgroundColor: 'dark-bg',
+      backgroundImage: 'dark-gradient',
+      border: 'dark-border',
+      boxShadow: 'dark-shadow',
+      hover: {
+        backgroundColor: 'dark-hover-bg',
+        backgroundImage: 'none',
+        boxShadow: 'none',
+      },
+      active: { backgroundColor: 'dark-active-bg' },
+    },
+  };
+
+  it('emits the recipe as one contained primary variant, dark block under the applyStyles selector key', () => {
+    const components = buttonSettingsToMui({ containedPrimaryRecipe: recipe });
+    const button = components?.MuiButton as {
+      variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
+    };
+    expect(button.variants).toEqual([
+      {
+        props: { color: 'primary', variant: 'contained' },
+        style: {
+          color: 'light-text',
+          backgroundColor: 'light-bg',
+          backgroundImage: 'light-gradient',
+          boxShadow: 'light-shadow',
+          border: 'light-border',
+          '&:hover': {
+            backgroundColor: 'light-hover-bg',
+            backgroundImage: 'none',
+            boxShadow: 'none',
+          },
+          '&:active': { backgroundColor: 'light-active-bg' },
+          '*:where([data-dark]) &': {
+            color: 'dark-text',
+            backgroundColor: 'dark-bg',
+            backgroundImage: 'dark-gradient',
+            boxShadow: 'dark-shadow',
+            border: 'dark-border',
+            '&:hover': {
+              backgroundColor: 'dark-hover-bg',
+              backgroundImage: 'none',
+              boxShadow: 'none',
+            },
+            '&:active': { backgroundColor: 'dark-active-bg' },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('omits the variants key when the settings carry no recipe', () => {
+    const components = buttonSettingsToMui({ style: { fontWeight: 600 } });
+    expect('variants' in (components?.MuiButton ?? {})).toBe(false);
   });
 });

@@ -97,6 +97,70 @@ describe('createShellTheme', () => {
     expect(theme.vars.spacing).toBe('var(--shell-spacing, 8px)');
     expect(theme.vars.shape.borderRadius).toContain('var(--shell-shape-borderRadius');
   });
+
+  // Karl's Dec 3, 2026 extension of task 1.6: the shell's own
+  // contained primary buttons carry the same Dashboard recipe as the
+  // Black preset, prescribed in the shell theme itself (the values
+  // are the fixed recipe constants, never project data, so the
+  // insulation rule above is untouched). The shell theme is built
+  // per mode, so each mode's theme carries that mode's recipe block
+  // as the variant's base style, and the other mode's block is
+  // absent: the flip happens when the theme is rebuilt.
+  it('prescribes the Dashboard contained primary recipe in both modes (task 1.6)', () => {
+    const lightButton = createShellTheme('light').components?.MuiButton as {
+      variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
+    };
+    expect(lightButton.variants).toEqual([
+      {
+        props: { color: 'primary', variant: 'contained' },
+        style: {
+          color: 'white',
+          backgroundColor: 'hsl(220, 35%, 3%)',
+          backgroundImage:
+            'linear-gradient(to bottom, hsl(220, 20%, 25%), hsl(220, 30%, 6%))',
+          boxShadow:
+            'inset 0 1px 0 hsl(220, 20%, 35%), inset 0 -1px 0 1px hsl(220, 0%, 0%)',
+          border: '1px solid hsl(220, 20%, 25%)',
+          '&:hover': {
+            backgroundColor: 'hsl(220, 20%, 25%)',
+            backgroundImage: 'none',
+            boxShadow: 'none',
+          },
+          '&:active': { backgroundColor: 'hsl(220, 30%, 6%)' },
+        },
+      },
+    ]);
+
+    const darkButton = createShellTheme('dark').components?.MuiButton as {
+      variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
+    };
+    expect(darkButton.variants).toEqual([
+      {
+        props: { color: 'primary', variant: 'contained' },
+        style: {
+          color: 'black',
+          backgroundColor: 'hsl(220, 35%, 97%)',
+          backgroundImage:
+            'linear-gradient(to bottom, hsl(220, 30%, 94%), hsl(220, 35%, 97%))',
+          boxShadow: 'inset 0 -1px 0 hsl(220, 30%, 80%)',
+          border: '1px solid hsl(220, 35%, 97%)',
+          '&:hover': {
+            backgroundColor: 'hsl(220, 20%, 80%)',
+            backgroundImage: 'none',
+            boxShadow: 'none',
+          },
+          '&:active': { backgroundColor: 'hsl(220, 20%, 65%)' },
+        },
+      },
+    ]);
+
+    // Neither mode's theme carries the other mode's block or a
+    // scheme selector: the flip is by construction, not by cascade.
+    expect(JSON.stringify(lightButton)).not.toContain('hsl(220, 35%, 97%)');
+    expect(JSON.stringify(darkButton)).not.toContain('hsl(220, 35%, 3%)');
+    expect(JSON.stringify(createShellTheme('light').components)).not.toContain('[data-dark]');
+    expect(JSON.stringify(createShellTheme('dark').components)).not.toContain('[data-dark]');
+  });
 });
 
 describe('chrome palette references', () => {
