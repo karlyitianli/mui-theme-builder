@@ -7,12 +7,23 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
 import { MoonIcon } from '@phosphor-icons/react/dist/csr/Moon';
 import { SunIcon } from '@phosphor-icons/react/dist/csr/Sun';
-import { Box, Button, Card, IconButton, Link, MenuItem, Select, Stack, Typography } from '@mui/material';
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Card,
+  IconButton,
+  Link,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 
 import { GeneratedCodeDrawer } from '../../generator/GeneratedCodeDrawer';
 import { PreviewBoundary } from '../../preview/PreviewBoundary';
 import { PreviewProvider } from '../../preview/PreviewProvider';
 import { useEditorDispatch, useEditorState } from '../../state/editor-hooks';
+import { dropdownIconElement } from '../../theme/dropdown-icon-element';
 import {
   filterPreviewComponents,
   groupPreviewComponents,
@@ -21,7 +32,11 @@ import {
 } from './component-registry';
 import { PillTab, SearchBox } from './primitives';
 import { shellBorderForMode } from './shell-border';
-import { DEFAULT_TEMPLATE_ID, TEMPLATE_ENTRIES } from './templates/template-registry';
+import {
+  DEFAULT_TEMPLATE_ID,
+  TEMPLATE_ENTRIES,
+  type TemplateEntry,
+} from './templates/template-registry';
 import { ResetProjectDialog } from './reset-project-dialog';
 import { useProjectReset } from './use-project-reset';
 
@@ -390,34 +405,69 @@ function ComponentsView() {
 // The Templates tab (tasks 2.6 and 2.5, Dec 3, 2026): a shell-styled
 // picker over the template registry, with the selected template
 // rendered beneath it. The picker itself is chrome, so it renders
-// under the shell theme like the panels' Selects; only the rendered
+// under the shell theme like the panels' controls; only the rendered
 // template takes the project theme, through its own PreviewProvider
 // (the PreviewCard pattern). Templates without a component yet are
 // listed with a [coming soon] suffix and disabled. Dashboard is the
-// default selection; until its port (task 2.3) lands, its registry
-// entry points at a placeholder card.
+// default selection; its registry entry renders the ported MUI
+// Dashboard template (task 2.3, Dec 3, 2026).
+//
+// Karl replaced the picker's original Select with a typeahead
+// Autocomplete later on Dec 3, 2026: full width instead of the
+// Select's content width, filtering the list as the user types, and
+// the Phosphor caret (dropdownIconElement, the same element the
+// project themes set as the Autocomplete popupIcon) instead of MUI's
+// arrow. The Autocomplete is controlled and not freeSolo, so typed
+// text never becomes a value: clearing the text or blurring resets
+// the field to the selected template's name, and the selection only
+// changes when an enabled option is picked.
 function TemplatesView() {
   const { activeMode, project } = useEditorState();
-  const [selectedId, setSelectedId] = useState(DEFAULT_TEMPLATE_ID);
-  const selected =
-    TEMPLATE_ENTRIES.find((entry) => entry.id === selectedId) ?? TEMPLATE_ENTRIES[0];
+  const [selected, setSelected] = useState<TemplateEntry>(
+    () =>
+      TEMPLATE_ENTRIES.find((entry) => entry.id === DEFAULT_TEMPLATE_ID) ??
+      TEMPLATE_ENTRIES[0],
+  );
   const SelectedTemplate = selected.component;
 
   return (
     <Box>
-      <Select
-        inputProps={{ 'aria-label': 'Template' }}
-        onChange={(event) => setSelectedId(event.target.value)}
+      <Autocomplete
+        disableClearable
+        fullWidth
+        getOptionDisabled={(entry) => !entry.component}
+        getOptionLabel={(entry) => entry.name}
+        onChange={(_event, value) => setSelected(value)}
+        options={TEMPLATE_ENTRIES}
+        popupIcon={dropdownIconElement}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            slotProps={{
+              ...params.slotProps,
+              htmlInput: {
+                ...params.slotProps.htmlInput,
+                'aria-label': 'Template',
+              },
+            }}
+          />
+        )}
+        renderOption={(props, entry) => {
+          const { key, ...optionProps } = props;
+          return (
+            <li {...optionProps} key={key ?? entry.id}>
+              {entry.component ? entry.name : `${entry.name} [coming soon]`}
+            </li>
+          );
+        }}
         size="small"
-        sx={{ fontSize: 14, fontWeight: 500, height: 30, minWidth: 260 }}
-        value={selected.id}
-      >
-        {TEMPLATE_ENTRIES.map((entry) => (
-          <MenuItem disabled={!entry.component} key={entry.id} value={entry.id}>
-            {entry.component ? entry.name : `${entry.name} [coming soon]`}
-          </MenuItem>
-        ))}
-      </Select>
+        sx={{
+          fontSize: 14,
+          fontWeight: 500,
+          '& .MuiOutlinedInput-root': { height: 30 },
+        }}
+        value={selected}
+      />
       {SelectedTemplate && (
         <Box sx={{ mt: 1.5 }}>
           <PreviewBoundary>

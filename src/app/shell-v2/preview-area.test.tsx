@@ -89,14 +89,16 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.getByText('Text Field')).toBeInTheDocument();
   });
 
-  it('shows the template picker with Dashboard selected by default and its placeholder rendered', { timeout: 20000 }, () => {
+  it('shows the template picker with Dashboard selected by default and the dashboard rendered beneath it', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
-    // Dashboard is the default selection, and its placeholder renders
-    // beneath the picker until the port (task 2.3) replaces it.
-    expect(
-      screen.getByText('The Dashboard template port is in progress.'),
-    ).toBeInTheDocument();
+    // Dashboard is the default selection in the typeahead picker, and
+    // the ported template (task 2.3) renders beneath the picker; its
+    // side menu plan card is the marker these picker tests read.
+    expect(screen.getByRole('combobox', { name: 'Template' })).toHaveValue(
+      'Dashboard',
+    );
+    expect(screen.getByText('Plan about to expire')).toBeInTheDocument();
     // The stub cards are gone (task 2.5): no "Not built yet" copy and
     // none of the other stub titles as cards. (The picker lists the
     // templates only inside its dropdown options, checked below.)
@@ -126,6 +128,73 @@ describe('PreviewArea (Phase 3)', () => {
     for (const option of options.slice(1)) {
       expect(option).toHaveAttribute('aria-disabled', 'true');
     }
+  });
+
+  it('filters the template list as the user types in the picker', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const input = screen.getByRole('combobox', { name: 'Template' });
+    // A real user clicks into the field before typing; without focus
+    // the controlled field restores the selected name instead of
+    // taking the typed text.
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'sign' } });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Sign-in [coming soon]',
+      'Sign-in side [coming soon]',
+      'Sign-up [coming soon]',
+    ]);
+    fireEvent.change(input, { target: { value: 'blog' } });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Blog [coming soon]',
+    ]);
+    fireEvent.change(input, { target: { value: 'dash' } });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Dashboard',
+      'CRUD dashboard [coming soon]',
+    ]);
+  });
+
+  it('cannot select a coming soon template, and blurring restores the selected name', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const input = screen.getByRole('combobox', { name: 'Template' });
+    // Filter down to a single coming soon option and try to commit
+    // it with the keyboard: MUI's Enter handling refuses a disabled
+    // option, so Dashboard stays selected and its dashboard stays
+    // rendered. (The mouse path is closed by styling instead: MUI
+    // gives disabled options pointer-events: none, asserted below,
+    // because a synthetic click in jsdom bypasses that CSS.)
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'blog' } });
+    const blogOption = screen.getByRole('option', { name: 'Blog [coming soon]' });
+    expect(blogOption).toHaveAttribute('aria-disabled', 'true');
+    expect(documentStyles()).toMatch(
+      /\.MuiAutocomplete-option\[aria-disabled="true"\]\{[^}]*pointer-events: ?none/,
+    );
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByText('Plan about to expire')).toBeInTheDocument();
+    // Typed text is not a value either (the picker is not freeSolo):
+    // blurring with unmatched text restores the selected name.
+    fireEvent.change(input, { target: { value: 'not a template' } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue('Dashboard');
+    expect(screen.getByText('Plan about to expire')).toBeInTheDocument();
+  });
+
+  it('shows the Phosphor caret as the picker popup icon, not the MUI arrow', { timeout: 20000 }, () => {
+    const { container } = renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const indicator = container.querySelector('.MuiAutocomplete-popupIndicator');
+    expect(indicator).not.toBeNull();
+    const svg = indicator?.querySelector('svg');
+    // The Phosphor glyph: a 256-unit viewBox at the pinned 18px size
+    // (dropdown-icon.tsx), where MUI's native arrow is a 24-unit one.
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 256 256');
+    expect(svg?.getAttribute('width')).toBe('18');
+    const picker = container.querySelector('.MuiAutocomplete-root');
+    expect(picker?.querySelector('svg[viewBox="0 0 24 24"]')).toBeNull();
   });
 });
 
