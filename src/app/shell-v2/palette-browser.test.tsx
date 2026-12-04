@@ -70,8 +70,12 @@ function rowElement(label: string): HTMLElement {
 }
 
 function openBrowser(rowLabel: string) {
-  fireEvent.click(within(rowElement(rowLabel)).getByText(/^#[0-9a-f]{6}$/));
-  fireEvent.click(screen.getByLabelText(`Browse MUI palette for ${rowLabel}`));
+  fireEvent.click(screen.getByLabelText(`${rowLabel} value`));
+  // The picker's own toggle is clicked by its text: since task 3.8 the
+  // "Browse MUI palette for <label>" accessible name belongs to the
+  // per-row palette button (covered in palette-menu.test.tsx), and the
+  // toggle's name is its "MUI palette" content.
+  fireEvent.click(screen.getByText('MUI palette'));
 }
 
 function searchInput(rowLabel: string): HTMLInputElement {
@@ -83,8 +87,8 @@ describe('MUI palette browser', () => {
 
   it('opens from a color field with the official families, editing nothing', () => {
     renderPanel();
-    openBrowser('Primary');
-    expect(searchInput('Primary')).toBeInTheDocument();
+    openBrowser('primary');
+    expect(searchInput('primary')).toBeInTheDocument();
     expect(screen.getByTestId('mui-palette-list')).toBeInTheDocument();
     // Family headings and named swatches with hexes.
     expect(screen.getByText('Blue')).toBeInTheDocument();
@@ -97,35 +101,35 @@ describe('MUI palette browser', () => {
 
   it('search filters by token name in typed forms and by hex', () => {
     renderPanel();
-    openBrowser('Primary');
+    openBrowser('primary');
 
-    fireEvent.change(searchInput('Primary'), { target: { value: 'blue500' } });
+    fireEvent.change(searchInput('primary'), { target: { value: 'blue500' } });
     expect(screen.getByRole('button', { name: 'blue 500 #2196f3' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'red 500 #f44336' })).not.toBeInTheDocument();
     expect(screen.queryByText('Deep Orange')).not.toBeInTheDocument();
 
-    fireEvent.change(searchInput('Primary'), { target: { value: '2196f3' } });
+    fireEvent.change(searchInput('primary'), { target: { value: '2196f3' } });
     expect(screen.getByRole('button', { name: 'blue 500 #2196f3' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'blue 600 #1e88e5' })).not.toBeInTheDocument();
 
-    fireEvent.change(searchInput('Primary'), { target: { value: 'deep orange' } });
+    fireEvent.change(searchInput('primary'), { target: { value: 'deep orange' } });
     expect(screen.getByRole('button', { name: 'deep orange 500 #ff5722' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'blue 500 #2196f3' })).not.toBeInTheDocument();
 
-    fireEvent.change(searchInput('Primary'), { target: { value: 'not a color' } });
+    fireEvent.change(searchInput('primary'), { target: { value: 'not a color' } });
     expect(screen.getByText('No MUI colors match that search.')).toBeInTheDocument();
   });
 
   it('picking a swatch sets the field in one undo step and closes the picker', () => {
     renderPanel();
-    openBrowser('Primary');
+    openBrowser('primary');
     fireEvent.click(screen.getByRole('button', { name: 'blue 500 #2196f3' }));
 
     expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe('#2196f3');
     expect(probePast()).toBe(1);
     // The picker closed on the pick and the row shows the new hex.
     expect(screen.queryByTestId('color-picker-square')).not.toBeInTheDocument();
-    expect(within(rowElement('Primary')).getByText('#2196f3')).toBeInTheDocument();
+    expect(within(rowElement('primary')).getByDisplayValue('#2196f3')).toBeInTheDocument();
     // The theme the preview and export share carries the same value.
     const options = projectToThemeOptions(probeProject());
     const schemes = options.colorSchemes as {
@@ -137,8 +141,8 @@ describe('MUI palette browser', () => {
   it('picking a swatch on an Auto variant row pins it in one undo step', () => {
     renderPanel();
     expect(screen.getAllByText('Auto')).toHaveLength(12);
-    openBrowser('Primary light');
-    fireEvent.change(searchInput('Primary light'), { target: { value: 'red 500' } });
+    openBrowser('primary.light');
+    fireEvent.change(searchInput('primary.light'), { target: { value: 'red 500' } });
     fireEvent.click(screen.getByRole('button', { name: 'red 500 #f44336' }));
 
     expect(probeProject().colorSchemes.light.palette?.primary).toEqual({
@@ -146,15 +150,15 @@ describe('MUI palette browser', () => {
       light: '#f44336',
     });
     expect(probePast()).toBe(1);
-    expect(within(rowElement('Primary light')).getByText('#f44336')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reset Primary light to auto')).toBeInTheDocument();
+    expect(within(rowElement('primary.light')).getByDisplayValue('#f44336')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reset primary.light to auto')).toBeInTheDocument();
     expect(screen.getAllByText('Auto')).toHaveLength(11);
   });
 
   it('the browser is available from a surface field too', () => {
     renderPanel();
-    openBrowser('Divider');
-    fireEvent.change(searchInput('Divider'), { target: { value: 'grey 300' } });
+    openBrowser('divider');
+    fireEvent.change(searchInput('divider'), { target: { value: 'grey 300' } });
     fireEvent.click(screen.getByRole('button', { name: 'grey 300 #e0e0e0' }));
     expect(probeProject().colorSchemes.light.palette?.divider).toBe('#e0e0e0');
     expect(probePast()).toBe(1);

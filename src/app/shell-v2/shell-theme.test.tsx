@@ -215,7 +215,8 @@ describe('NewShell wiring', () => {
       </EditorStateContext>,
     );
     // Token panel (Color tab is the default) and the preview area.
-    expect(screen.getByText('Primary')).toBeInTheDocument();
+    // The Color panel's first token label is its code path (task 3.7).
+    expect(screen.getByText('primary')).toBeInTheDocument();
     expect(screen.getByText('Inputs')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Button' })).toHaveLength(3);
   });

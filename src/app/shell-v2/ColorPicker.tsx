@@ -1,43 +1,59 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight';
 import { PaletteIcon } from '@phosphor-icons/react/dist/csr/Palette';
 import { Box, ClickAwayListener, InputBase, Paper, Popper, Typography } from '@mui/material';
 
 import type { PreviewMode } from '../../state/editor-state.types';
-import { HEX_COLOR, hexToHsv, hsvToHex } from './color-utils';
-import type { HsvColor } from './color-utils';
+import {
+  colorToStorageString,
+  formatColor,
+  nextColorFormat,
+  parseColorToHsva,
+  parseColorToStorage,
+  rgbaFromHsva,
+  type ColorDisplayFormat,
+  type HsvaColor,
+} from './color-format';
+import { hsvToHex } from './color-utils';
 import { PaletteBrowser } from './PaletteBrowser';
 import { shellBorderForMode } from './shell-border';
 
 // Color picker popover for the Color tab's rows, following Karl's
 // screenshot (Nov 25, 2026): a saturation/value square, a hue slider
-// with a live preview swatch, and a HEX field under them. HEX is the
-// only format shown: the project model stores opaque six-digit hex, so
-// there is no format switcher, no HSL/RGB fields, no opacity slider,
-// and no eyedropper.
+// with a live preview swatch, and a value field under them. Since task
+// 3.8 the field's format cycles HEX, RGBA, HSLA through the small
+// switcher at the field's right (the format is a shared display lens,
+// see color-format.ts); there is still no opacity slider and no
+// eyedropper, but a value carrying alpha (the Default preset's rgba
+// text and divider strings) now parses properly, its alpha rides
+// along in the draft untouched by drags, and a committed edit stores
+// hex when opaque and rgba when alpha is present.
 //
-// The picker owns a local HSV draft. Drags on the square or slider and
-// edits in the HEX field move the thumbs, the preview swatch, and the
-// field's text live, but nothing reaches the project until a drag ends
-// (pointer up) or the HEX field commits (blur or Enter) with a valid
-// six-digit hex, so one gesture is one undo step. An invalid or partial
-// hex reverts to the draft color without dispatching, and closing the
-// popover (Esc or clicking away) discards any uncommitted hex text.
-// The parent renders this only while its row is the open one, so the
-// draft initializes from the row's current color on every open.
+// The picker owns a local HSVA draft. Drags on the square or slider
+// and edits in the value field move the thumbs, the preview swatch,
+// and the field's text live, but nothing reaches the project until a
+// drag ends (pointer up) or the field commits (blur or Enter) with a
+// value that parses, so one gesture is one undo step. Text that does
+// not parse reverts to the draft color without dispatching, and
+// closing the popover (Esc or clicking away) discards any uncommitted
+// text. The parent renders this only while its row is the open one,
+// so the draft initializes from the row's current color on every open.
 //
-// Under the HEX field, the "MUI palette" toggle opens the palette
-// browser (task 3.3, PaletteBrowser.tsx): the official
-// @mui/material/colors tokens, searchable by name, shade, and hex.
-// Picking a swatch commits through the same path as a finished drag,
-// one undo step, and closes the popover.
+// Under the field, the "MUI palette" toggle opens the palette browser
+// (task 3.3, PaletteBrowser.tsx): the official @mui/material/colors
+// tokens, searchable by name, shade, and hex. Picking a swatch commits
+// through the same path as a finished drag, one undo step, and closes
+// the popover.
 
 interface ColorPickerProps {
   anchorEl: HTMLElement;
+  colorFormat: ColorDisplayFormat;
   label: string;
   mode: PreviewMode;
   onClose: () => void;
   onCommit: (color: string) => void;
+  onCycleColorFormat: () => void;
   value: string;
 }
 
@@ -56,15 +72,34 @@ const thumbSx = {
   width: 14,
 } as const;
 
-export function ColorPicker({ anchorEl, label, mode, onClose, onCommit, value }: ColorPickerProps) {
-  const [hsv, setHsv] = useState<HsvColor>(() => hexToHsv(value));
-  const [hexText, setHexText] = useState(value);
+// A stored value the parser does not know cannot seed the draft; the
+// rows only ever hold hex and rgba strings, so the fallback is a
+// formality.
+function draftFromValue(value: string): HsvaColor {
+  return parseColorToHsva(value) ?? { h: 0, s: 0, v: 0, a: 1 };
+}
+
+export function ColorPicker({
+  anchorEl,
+  colorFormat,
+  label,
+  mode,
+  onClose,
+  onCommit,
+  onCycleColorFormat,
+  value,
+}: ColorPickerProps) {
+  const [hsva, setHsva] = useState<HsvaColor>(() => draftFromValue(value));
+  const [valueText, setValueText] = useState(
+    () => formatColor(rgbaFromHsva(draftFromValue(value)), colorFormat),
+  );
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const hsvRef = useRef(hsv);
-  const lastCommittedRef = useRef(value);
+  const hsvaRef = useRef(hsva);
+  const lastCommittedRef = useRef(parseColorToStorage(value) ?? value);
   const dragTargetRef = useRef<'hue' | 'square' | null>(null);
-  const hexValid = HEX_COLOR.test(hexText);
-  const draftHex = hsvToHex(hsv);
+  const textValid = parseColorToStorage(valueText) !== null;
+  const draftHex = hsvToHex(hsva);
+  const formatLabel = colorFormat.toUpperCase();
 
   // Popper has no built-in Esc handling, so listen for it directly.
   useEffect(() => {
@@ -75,19 +110,22 @@ export function ColorPicker({ anchorEl, label, mode, onClose, onCommit, value }:
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const applyHsv = (next: HsvColor) => {
-    hsvRef.current = next;
-    setHsv(next);
-    setHexText(hsvToHex(next));
+  const applyHsva = (next: HsvaColor) => {
+    hsvaRef.current = next;
+    setHsva(next);
+    setValueText(formatColor(rgbaFromHsva(next), colorFormat));
   };
 
-  // Dispatch at most once per distinct color, so a commit repeated by a
-  // blur right after Enter (or a drag that ends where it started) does
-  // not add an empty undo step.
-  const commitHex = (hex: string) => {
-    if (hex === lastCommittedRef.current) return;
-    lastCommittedRef.current = hex;
-    onCommit(hex);
+  // Dispatch at most once per distinct stored color, so a commit
+  // repeated by a blur right after Enter (or a drag that ends where it
+  // started) does not add an empty undo step. The comparison is in
+  // storage form, so a draft that returns to the row's color under a
+  // different spelling (the Default preset's #fff paper, say) is the
+  // no-op it should be.
+  const commitValue = (storage: string) => {
+    if (storage === lastCommittedRef.current) return;
+    lastCommittedRef.current = storage;
+    onCommit(storage);
   };
 
   const capturePointer = (event: ReactPointerEvent<HTMLElement>) => {
@@ -99,103 +137,118 @@ export function ColorPicker({ anchorEl, label, mode, onClose, onCommit, value }:
     }
   };
 
-  const squareHsv = (event: ReactPointerEvent<HTMLElement>): HsvColor => {
+  const squareHsva = (event: ReactPointerEvent<HTMLElement>): HsvaColor => {
     const rect = event.currentTarget.getBoundingClientRect();
     return {
-      ...hsvRef.current,
-      s: rect.width > 0 ? clamp01((event.clientX - rect.left) / rect.width) : hsvRef.current.s,
+      ...hsvaRef.current,
+      s: rect.width > 0 ? clamp01((event.clientX - rect.left) / rect.width) : hsvaRef.current.s,
       v:
         rect.height > 0
           ? 1 - clamp01((event.clientY - rect.top) / rect.height)
-          : hsvRef.current.v,
+          : hsvaRef.current.v,
     };
   };
 
-  const hueHsv = (event: ReactPointerEvent<HTMLElement>): HsvColor => {
+  const hueHsva = (event: ReactPointerEvent<HTMLElement>): HsvaColor => {
     const rect = event.currentTarget.getBoundingClientRect();
     return {
-      ...hsvRef.current,
-      h: rect.width > 0 ? clamp01((event.clientX - rect.left) / rect.width) * 360 : hsvRef.current.h,
+      ...hsvaRef.current,
+      h: rect.width > 0 ? clamp01((event.clientX - rect.left) / rect.width) * 360 : hsvaRef.current.h,
     };
   };
 
   const handleSquarePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     dragTargetRef.current = 'square';
     capturePointer(event);
-    applyHsv(squareHsv(event));
+    applyHsva(squareHsva(event));
   };
 
   const handleSquarePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    if (dragTargetRef.current === 'square') applyHsv(squareHsv(event));
+    if (dragTargetRef.current === 'square') applyHsva(squareHsva(event));
   };
 
   const handleSquarePointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     if (dragTargetRef.current !== 'square') return;
     dragTargetRef.current = null;
-    const next = squareHsv(event);
-    applyHsv(next);
-    commitHex(hsvToHex(next));
+    const next = squareHsva(event);
+    applyHsva(next);
+    commitValue(colorToStorageString(rgbaFromHsva(next)));
   };
 
   const handleHuePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     dragTargetRef.current = 'hue';
     capturePointer(event);
-    applyHsv(hueHsv(event));
+    applyHsva(hueHsva(event));
   };
 
   const handleHuePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    if (dragTargetRef.current === 'hue') applyHsv(hueHsv(event));
+    if (dragTargetRef.current === 'hue') applyHsva(hueHsva(event));
   };
 
   const handleHuePointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     if (dragTargetRef.current !== 'hue') return;
     dragTargetRef.current = null;
-    const next = hueHsv(event);
-    applyHsv(next);
-    commitHex(hsvToHex(next));
+    const next = hueHsva(event);
+    applyHsva(next);
+    commitValue(colorToStorageString(rgbaFromHsva(next)));
   };
 
-  const handleHexChange = (text: string) => {
-    setHexText(text);
-    // A complete hex moves the thumbs to the typed color right away;
-    // the commit itself still waits for blur or Enter.
-    if (HEX_COLOR.test(text)) {
-      const next = hexToHsv(text.toLowerCase());
-      hsvRef.current = next;
-      setHsv(next);
+  const handleValueChange = (text: string) => {
+    setValueText(text);
+    // A complete color in any of the three formats moves the thumbs
+    // to the typed color right away; the commit itself still waits
+    // for blur or Enter.
+    const parsed = parseColorToHsva(text);
+    if (parsed !== null) {
+      hsvaRef.current = parsed;
+      setHsva(parsed);
     }
   };
 
-  const commitHexText = () => {
-    if (!HEX_COLOR.test(hexText)) {
-      setHexText(hsvToHex(hsvRef.current));
+  const commitValueText = () => {
+    const storage = parseColorToStorage(valueText);
+    if (storage === null) {
+      setValueText(formatColor(rgbaFromHsva(hsvaRef.current), colorFormat));
       return;
     }
-    const normalized = hexText.toLowerCase();
-    setHexText(normalized);
-    const next = hexToHsv(normalized);
-    hsvRef.current = next;
-    setHsv(next);
-    commitHex(normalized);
+    const parsed = parseColorToHsva(valueText);
+    if (parsed !== null) {
+      hsvaRef.current = parsed;
+      setHsva(parsed);
+      setValueText(formatColor(rgbaFromHsva(parsed), colorFormat));
+    }
+    commitValue(storage);
   };
 
-  const handleHexBlur = () => {
+  const handleValueBlur = () => {
     // Starting a drag blurs the field (the pointer press lands on the
     // square or slider first); that blur belongs to the drag, whose own
     // pointer-up commit is the one step for the gesture.
     if (dragTargetRef.current !== null) return;
-    commitHexText();
+    commitValueText();
+  };
+
+  // The format switcher: the lens lives in the panel (it also drives
+  // the panel inputs), so the click re-renders this field under the
+  // next format locally and hands the cycle to the parent to persist
+  // and share. The draft color itself does not move.
+  const handleCycleFormat = () => {
+    const next = nextColorFormat(colorFormat);
+    setValueText(formatColor(rgbaFromHsva(hsvaRef.current), next));
+    onCycleColorFormat();
   };
 
   // A palette pick is a finished gesture like a drag end: it moves the
   // draft to the picked token, commits it as the gesture's one undo
   // step, and closes the popover on the committed color.
   const handlePalettePick = (hex: string) => {
-    const next = hexToHsv(hex);
-    hsvRef.current = next;
-    setHsv(next);
-    setHexText(hex);
-    commitHex(hex);
+    const parsed = parseColorToHsva(hex);
+    if (parsed !== null) {
+      hsvaRef.current = parsed;
+      setHsva(parsed);
+      setValueText(formatColor(rgbaFromHsva(parsed), colorFormat));
+    }
+    commitValue(hex);
     onClose();
   };
 
@@ -225,7 +278,7 @@ export function ColorPicker({ anchorEl, label, mode, onClose, onCommit, value }:
             onPointerMove={handleSquarePointerMove}
             onPointerUp={handleSquarePointerUp}
             sx={{
-              backgroundColor: `hsl(${hsv.h}, 100%, 50%)`,
+              backgroundColor: `hsl(${hsva.h}, 100%, 50%)`,
               backgroundImage:
                 'linear-gradient(to top, #000000, rgba(0, 0, 0, 0)), linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0))',
               borderRadius: '4px',
@@ -239,8 +292,8 @@ export function ColorPicker({ anchorEl, label, mode, onClose, onCommit, value }:
               sx={{
                 ...thumbSx,
                 bgcolor: draftHex,
-                left: `${hsv.s * 100}%`,
-                top: `${(1 - hsv.v) * 100}%`,
+                left: `${hsva.s * 100}%`,
+                top: `${(1 - hsva.v) * 100}%`,
               }}
             />
           </Box>
@@ -278,7 +331,7 @@ export function ColorPicker({ anchorEl, label, mode, onClose, onCommit, value }:
                 sx={{
                   ...thumbSx,
                   bgcolor: draftHex,
-                  left: `${(hsv.h / 360) * 100}%`,
+                  left: `${(hsva.h / 360) * 100}%`,
                   top: '50%',
                 }}
               />
@@ -292,43 +345,58 @@ export function ColorPicker({ anchorEl, label, mode, onClose, onCommit, value }:
               display: 'flex',
               height: 36,
               mt: 1.5,
-              px: 1,
+              pl: 1,
+              pr: 0.5,
             }}
           >
             <InputBase
               autoFocus
-              error={!hexValid}
+              error={!textValid}
               fullWidth
               inputProps={{
                 'aria-label': `${label} hex value`,
                 style: { textAlign: 'center' },
               }}
-              onBlur={handleHexBlur}
-              onChange={(event) => handleHexChange(event.target.value)}
+              onBlur={handleValueBlur}
+              onChange={(event) => handleValueChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
-                  commitHexText();
+                  commitValueText();
                   event.currentTarget.blur();
                 }
               }}
               sx={{ fontSize: 14, lineHeight: '20px' }}
-              value={hexText}
+              value={valueText}
             />
+            <Box
+              aria-label={`Switch color format, currently ${formatLabel}`}
+              component="button"
+              onClick={handleCycleFormat}
+              sx={{
+                alignItems: 'center',
+                background: 'none',
+                border: 'none',
+                borderRadius: '4px',
+                color: 'text.secondary',
+                cursor: 'pointer',
+                display: 'flex',
+                flexShrink: 0,
+                fontSize: 11,
+                gap: 0.5,
+                letterSpacing: '0.08em',
+                ml: 0.5,
+                px: 0.75,
+                py: 0.5,
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+              type="button"
+            >
+              <ArrowsLeftRightIcon size={12} />
+              {formatLabel}
+            </Box>
           </Box>
-          <Typography
-            sx={{
-              color: 'text.secondary',
-              fontSize: 11,
-              letterSpacing: '0.08em',
-              mt: 0.5,
-              textAlign: 'center',
-            }}
-          >
-            HEX
-          </Typography>
           <Box
             aria-expanded={paletteOpen}
-            aria-label={`Browse MUI palette for ${label}`}
             onClick={() => setPaletteOpen((previous) => !previous)}
             role="button"
             sx={{

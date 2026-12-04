@@ -80,7 +80,9 @@ describe('v2 top bar (Phase 4)', () => {
     expect(screen.getByText('mode: light')).toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     // Light scheme values in the Color panel; the dark divider is absent.
-    expect(screen.queryByText('rgba(255, 255, 255, 0.12)')).not.toBeInTheDocument();
+    // Row values are input values since task 3.7, so they are read as
+    // display values, not text.
+    expect(screen.queryByDisplayValue('rgba(255, 255, 255, 0.12)')).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
 
@@ -88,7 +90,7 @@ describe('v2 top bar (Phase 4)', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     // The Color panel's segmented control follows the same state, so the
     // panel now reads the dark scheme values.
-    expect(screen.getAllByText('rgba(255, 255, 255, 0.12)').length).toBeGreaterThan(0);
+    expect(screen.getAllByDisplayValue('rgba(255, 255, 255, 0.12)').length).toBeGreaterThan(0);
 
     fireEvent.click(toggle);
     expect(screen.getByText('mode: light')).toBeInTheDocument();

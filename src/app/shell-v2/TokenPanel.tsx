@@ -33,6 +33,15 @@ import { PANEL_WIDTH_DEFAULT } from './panel-width';
 import { PillTab, SearchBox } from './primitives';
 import { shellBorderForMode } from './shell-border';
 import { ColorPicker } from './ColorPicker';
+import {
+  formatStoredColor,
+  nextColorFormat,
+  parseColorToStorage,
+  readStoredColorFormat,
+  storeColorFormat,
+  type ColorDisplayFormat,
+} from './color-format';
+import { MuiPaletteButton } from './MuiPaletteButton';
 import { ResetProjectDialog } from './reset-project-dialog';
 import { useProjectReset } from './use-project-reset';
 import { OtherPanel } from './OtherPanel';
@@ -101,18 +110,24 @@ function buildColorSections(
   // an unstored variant shows the value the runtime theme derives from
   // main, marked auto. Editing an auto row pins the edited value, and a
   // pinned row's reset control unpins it back to the derived value.
-  const semanticRows = (role: SemanticPaletteRole, name: string): ColorRowData[] => {
+  //
+  // Every row's label is the token's code path in the exported theme
+  // (task 3.7): the semantic rows are the role with .light and .dark
+  // suffixes, the text and surface rows are their surface roles, and
+  // the grey rows are grey.<shade>, so the panel names a token exactly
+  // as the generated theme file does.
+  const semanticRows = (role: SemanticPaletteRole): ColorRowData[] => {
     const stored = palette?.[role];
     return [
       {
-        label: name,
+        label: role,
         value: resolved[role].main,
         kind: 'semantic',
         role,
         variant: 'main',
       },
       {
-        label: `${name} light`,
+        label: `${role}.light`,
         value: stored?.light ?? resolved[role].light,
         kind: 'semantic',
         role,
@@ -120,7 +135,7 @@ function buildColorSections(
         auto: stored?.light === undefined,
       },
       {
-        label: `${name} dark`,
+        label: `${role}.dark`,
         value: stored?.dark ?? resolved[role].dark,
         kind: 'semantic',
         role,
@@ -134,28 +149,28 @@ function buildColorSections(
     {
       title: 'Text',
       rows: [
-        { label: 'Primary text', value: surfaces.text.primary, kind: 'surface', role: 'text.primary' },
-        { label: 'Secondary text', value: surfaces.text.secondary, kind: 'surface', role: 'text.secondary' },
-        { label: 'Disabled text', value: surfaces.text.disabled, kind: 'surface', role: 'text.disabled' },
+        { label: 'text.primary', value: surfaces.text.primary, kind: 'surface', role: 'text.primary' },
+        { label: 'text.secondary', value: surfaces.text.secondary, kind: 'surface', role: 'text.secondary' },
+        { label: 'text.disabled', value: surfaces.text.disabled, kind: 'surface', role: 'text.disabled' },
       ],
     },
     {
       title: 'Semantic colors',
       rows: [
-        ...semanticRows('primary', 'Primary'),
-        ...semanticRows('secondary', 'Secondary'),
-        ...semanticRows('error', 'Error'),
-        ...semanticRows('warning', 'Warning'),
-        ...semanticRows('info', 'Info'),
-        ...semanticRows('success', 'Success'),
+        ...semanticRows('primary'),
+        ...semanticRows('secondary'),
+        ...semanticRows('error'),
+        ...semanticRows('warning'),
+        ...semanticRows('info'),
+        ...semanticRows('success'),
       ],
     },
     {
       title: 'Surfaces',
       rows: [
-        { label: 'Page background', value: surfaces.background.default, kind: 'surface', role: 'background.default' },
-        { label: 'Surface', value: surfaces.background.paper, kind: 'surface', role: 'background.paper' },
-        { label: 'Divider', value: surfaces.divider, kind: 'surface', role: 'divider' },
+        { label: 'background.default', value: surfaces.background.default, kind: 'surface', role: 'background.default' },
+        { label: 'background.paper', value: surfaces.background.paper, kind: 'surface', role: 'background.paper' },
+        { label: 'divider', value: surfaces.divider, kind: 'surface', role: 'divider' },
       ],
     },
     {
@@ -165,7 +180,7 @@ function buildColorSections(
       // Dark; the edits still land per scheme.
       title: 'Grey',
       rows: GREY_SHADES.map((shade) => ({
-        label: `Grey ${shade}`,
+        label: `grey.${shade}`,
         value: resolveGrey(palette?.grey)[shade],
         kind: 'grey' as const,
         shade,
@@ -185,41 +200,44 @@ interface ActionSectionData {
   opacityRows: OpacityRowData[];
 }
 
-const actionColorRowDefs: Array<{ key: ActionColorKey; label: string }> = [
-  { key: 'active', label: 'Active' },
-  { key: 'hover', label: 'Hover' },
-  { key: 'selected', label: 'Selected' },
-  { key: 'disabled', label: 'Disabled' },
-  { key: 'disabledBackground', label: 'Disabled background' },
-  { key: 'focus', label: 'Focus' },
+const actionColorKeys: ActionColorKey[] = [
+  'active',
+  'hover',
+  'selected',
+  'disabled',
+  'disabledBackground',
+  'focus',
 ];
 
-const actionOpacityRowDefs: Array<{ key: ActionOpacityKey; label: string }> = [
-  { key: 'hoverOpacity', label: 'Hover opacity' },
-  { key: 'selectedOpacity', label: 'Selected opacity' },
-  { key: 'disabledOpacity', label: 'Disabled opacity' },
-  { key: 'focusOpacity', label: 'Focus opacity' },
-  { key: 'activatedOpacity', label: 'Activated opacity' },
+const actionOpacityKeys: ActionOpacityKey[] = [
+  'hoverOpacity',
+  'selectedOpacity',
+  'disabledOpacity',
+  'focusOpacity',
+  'activatedOpacity',
 ];
 
 // The Action group (task 3.6) mixes color rows with opacity numbers,
 // so it is built separately from the color-only sections above: the
 // resolved action values for the scheme, MUI's defaults until edited.
+// Its labels are the tokens' code paths too (task 3.7): action.<key>,
+// with the key's own camelCase kept as the theme spells it
+// (action.disabledBackground, action.hoverOpacity).
 function buildActionSection(
   palette: PaletteSettings | undefined,
   mode: PreviewMode,
 ): ActionSectionData {
   const action = resolveAction(mode, palette?.action);
   return {
-    colorRows: actionColorRowDefs.map(({ key, label }) => ({
-      label,
+    colorRows: actionColorKeys.map((key) => ({
+      label: `action.${key}`,
       value: action[key],
       kind: 'action' as const,
       actionKey: key,
     })),
-    opacityRows: actionOpacityRowDefs.map(({ key, label }) => ({
+    opacityRows: actionOpacityKeys.map((key) => ({
       opacityKey: key,
-      label,
+      label: `action.${key}`,
       value: action[key],
     })),
   };
@@ -477,15 +495,28 @@ function ModeSegmented({
   );
 }
 
-// A color row: swatch and label on the left, the frame's 78x32 hex box
-// on the right. Clicking the hex box opens the ColorPicker popover for
-// this row (see ColorPicker.tsx); the picker owns the draft and commits
-// through the same actions the old shell's PaletteInspector uses,
-// semantic roles through set-semantic-color and everything else (text,
-// backgrounds, divider) through set-surface-color, so a committed pick
-// is one undoable edit like every other edit. Which row's picker is
-// open lives in TokenPanel, so only one picker is ever open and
-// clicking another row's hex box moves it there.
+// A color row: swatch and code-path label on the left, the value field
+// on the right, and the MUI palette button at the row's right edge
+// (task 3.8, MuiPaletteButton.tsx), which opens the palette menu for
+// this row and never the picker. The field is a real text input (task
+// 3.7), nominally 228px wide (3x the old display box) and flexing with
+// the row, so it spans the space the label leaves at the panel's wider
+// widths and shrinks instead of overflowing at the 240px minimum;
+// hovering it shows the shell palette's action.hover gray, so the
+// field reads as clickable without taking any color from the project
+// theme (the panel is shell chrome). The field renders the stored
+// value under the shared format lens (color-format.ts): HEX, RGBA, or
+// HSLA, cycled from the picker and persisted as a UI preference, a
+// display conversion only that never rewrites the stored value.
+// Clicking the field opens the ColorPicker popover for this row (see
+// ColorPicker.tsx); the picker owns the draft and commits through the
+// same actions the old shell's PaletteInspector uses, semantic roles
+// through set-semantic-color and everything else (text, backgrounds,
+// divider) through set-surface-color, so a committed pick is one
+// undoable edit like every other edit. Typing in the field commits
+// through the same action (see commitTypedText). Which row's picker
+// is open lives in TokenPanel, so only one picker is ever open and
+// clicking another row's field moves it there.
 //
 // Semantic light and dark rows are variant rows: while the variant is
 // unpinned the row shows MUI's derived value with an Auto marker, and
@@ -493,7 +524,9 @@ function ModeSegmented({
 // trades the marker for a reset control that unpins it (one undoable
 // clear-semantic-color-variant edit).
 interface ColorRowProps extends ColorRowData {
+  colorFormat: ColorDisplayFormat;
   onClosePicker: () => void;
+  onCycleColorFormat: () => void;
   onOpenPicker: (anchor: HTMLElement) => void;
   pickerAnchor: HTMLElement | null;
   pickerOpen: boolean;
@@ -502,9 +535,11 @@ interface ColorRowProps extends ColorRowData {
 function ColorRow({
   actionKey,
   auto,
+  colorFormat,
   kind,
   label,
   onClosePicker,
+  onCycleColorFormat,
   onOpenPicker,
   pickerAnchor,
   pickerOpen,
@@ -544,6 +579,47 @@ function ColorRow({
     });
   };
 
+  // The field shows the stored value under the format lens; the lens
+  // is display only, so the field's text and the stored value differ
+  // whenever the lens converts (the Default preset's rgba text under
+  // HEX shows as an 8-digit hex, its stored string untouched).
+  const displayValue = formatStoredColor(value, colorFormat);
+
+  // Typing in the value field commits like the picker's field: a value
+  // that parses in any of the three formats (hex is accepted in every
+  // mode) dispatches through the row's usual action as one undo step,
+  // stored the way the picker stores it (hex when opaque, rgba when
+  // alpha is present, hex lowercased); anything else is not a color
+  // the picker could represent either, so the field reverts to the
+  // displayed value. The same color written another way (a different
+  // case, or the same color in another format) also just re-renders,
+  // without spending an undo step. A commit closes the row's picker
+  // if it is open, since the typed value supersedes the picker's
+  // draft. The field is keyed by the stored value and the format (the
+  // OpacityRow pattern), so a commit from the picker, an undo, a
+  // scheme switch, or a format cycle re-seeds it with the value the
+  // row now shows.
+  const commitTypedText = (input: HTMLInputElement | HTMLTextAreaElement) => {
+    const text = input.value.trim();
+    if (text === displayValue) return;
+    const stored = parseColorToStorage(text);
+    if (stored === null || stored === value) {
+      input.value = displayValue;
+      return;
+    }
+    commit(stored);
+    onClosePicker();
+  };
+
+  // A palette menu pick commits the swatch's hex through the row's
+  // usual action, one undo step, exactly like a picker commit (and it
+  // closes the row's picker if one is somehow open, the menu having
+  // superseded it).
+  const commitPalettePick = (hex: string) => {
+    commit(hex);
+    onClosePicker();
+  };
+
   const pinnedVariant =
     kind === 'semantic' && (variant === 'light' || variant === 'dark') && !auto;
 
@@ -559,48 +635,87 @@ function ColorRow({
           width: 24,
         }}
       />
-      <Typography sx={{ fontSize: 14, lineHeight: '20px', ml: 1.5 }}>{label}</Typography>
+      <Typography
+        sx={{
+          fontSize: 14,
+          lineHeight: '20px',
+          ml: 1.5,
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+        title={label}
+      >
+        {label}
+      </Typography>
       {auto && (
-        <Typography sx={{ color: 'text.secondary', fontSize: 12, lineHeight: '20px', ml: 1 }}>
+        <Typography
+          sx={{
+            color: 'text.secondary',
+            flexShrink: 0,
+            fontSize: 12,
+            lineHeight: '20px',
+            ml: 1,
+          }}
+        >
           Auto
         </Typography>
       )}
-      <Box sx={{ alignItems: 'center', display: 'flex', flexShrink: 0, gap: 0.5, ml: 'auto' }}>
-        {pinnedVariant && (
-          <IconButton
-            aria-label={`Reset ${label} to auto`}
-            onClick={clearVariant}
-            size="small"
-            sx={{ color: 'text.secondary', p: 0.5 }}
-            title={`Reset ${label} to auto`}
-          >
-            <ArrowCounterClockwiseIcon size={16} />
-          </IconButton>
-        )}
-        <Box
-          onClick={(event) => onOpenPicker(event.currentTarget)}
-          sx={{
-            alignItems: 'center',
-            border: shellBorderForMode(activeMode),
-            borderRadius: '6px',
-            cursor: 'pointer',
-            display: 'flex',
-            flexShrink: 0,
-            height: 32,
-            justifyContent: 'center',
-            width: 78,
-          }}
+      {pinnedVariant && (
+        <IconButton
+          aria-label={`Reset ${label} to auto`}
+          onClick={clearVariant}
+          size="small"
+          sx={{ color: 'text.secondary', flexShrink: 0, ml: 'auto', p: 0.5 }}
+          title={`Reset ${label} to auto`}
         >
-          <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{value}</Typography>
-        </Box>
+          <ArrowCounterClockwiseIcon size={16} />
+        </IconButton>
+      )}
+      <Box
+        onClick={(event) => onOpenPicker(event.currentTarget)}
+        sx={{
+          alignItems: 'center',
+          border: shellBorderForMode(activeMode),
+          borderRadius: '6px',
+          display: 'flex',
+          flex: '1 1 auto',
+          height: 32,
+          maxWidth: 228,
+          minWidth: 0,
+          ml: pinnedVariant ? 0.5 : 'auto',
+          px: 1,
+          width: 228,
+          '&:hover': { bgcolor: 'action.hover' },
+        }}
+      >
+        <InputBase
+          key={`${value}|${colorFormat}`}
+          defaultValue={displayValue}
+          fullWidth
+          inputProps={{ 'aria-label': `${label} value` }}
+          onBlur={(event) => commitTypedText(event.target)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commitTypedText(event.currentTarget);
+          }}
+          sx={{
+            fontSize: 14,
+            lineHeight: '20px',
+            '& input': { p: 0, textAlign: 'center' },
+          }}
+        />
       </Box>
+      <MuiPaletteButton label={label} mode={activeMode} onPick={commitPalettePick} />
       {pickerOpen && pickerAnchor && (
         <ColorPicker
           anchorEl={pickerAnchor}
+          colorFormat={colorFormat}
           label={label}
           mode={activeMode}
           onClose={onClosePicker}
           onCommit={commit}
+          onCycleColorFormat={onCycleColorFormat}
           value={value}
         />
       )}
@@ -610,17 +725,21 @@ function ColorRow({
 
 // Sections collapse and expand locally (view state only, never in the
 // project or the reducer); all three start expanded. Rows are keyed by
-// kind, role, and variant, not by value, so a row (and the hex box a
-// picker is anchored to) survives the commits the picker makes.
+// kind, role, and variant, not by value, so a row (and the value field
+// a picker is anchored to) survives the commits the picker makes.
 interface ColorSectionProps extends ColorSectionData {
+  colorFormat: ColorDisplayFormat;
   onClosePicker: () => void;
+  onCycleColorFormat: () => void;
   onOpenPicker: (rowKey: string, anchor: HTMLElement) => void;
   pickerAnchor: HTMLElement | null;
   pickerRowKey: string | null;
 }
 
 function ColorSection({
+  colorFormat,
   onClosePicker,
+  onCycleColorFormat,
   onOpenPicker,
   pickerAnchor,
   pickerRowKey,
@@ -654,7 +773,9 @@ function ColorSection({
             <ColorRow
               key={rowKey}
               {...row}
+              colorFormat={colorFormat}
               onClosePicker={onClosePicker}
+              onCycleColorFormat={onCycleColorFormat}
               onOpenPicker={(anchor) => onOpenPicker(rowKey, anchor)}
               pickerAnchor={pickerRowKey === rowKey ? pickerAnchor : null}
               pickerOpen={pickerRowKey === rowKey}
@@ -665,8 +786,8 @@ function ColorSection({
   );
 }
 
-// An Action opacity row: label on the left, a bordered box on the
-// right in the hex box's 78x32 shape. It follows the Other tab's
+// An Action opacity row: label on the left, a bordered 78x32 box on
+// the right. It follows the Other tab's
 // numeric-field pattern (commit on blur or Enter, invalid entries
 // ignored and reverted), except opacities are decimals, so the value
 // is clamped to 0 to 1 rather than rounded to an integer.
@@ -727,13 +848,17 @@ function OpacityRow({ label, opacityKey, value }: OpacityRowData) {
 
 // An Action color row: swatch and label on one line, the color string
 // in a full-width bordered field under it, the Other tab's easing-row
-// shape. The text field is deliberate, not a fallback: MUI's action
+// shape, with the row's MUI palette button (task 3.8) at the field's
+// right. The text field is deliberate, not a fallback: MUI's action
 // defaults are alpha-bearing rgba strings (rgba(0, 0, 0, 0.04) and
-// kin), and the shared color picker is hex-only by design (Karl's
-// Nov 25, 2026 picker: HEX field, no opacity slider), so it cannot
-// represent them; converting them to hex would change the resolved
-// theme. A text field commits any CSS color string (hex included) on
-// blur or Enter as one undoable edit, and an empty entry reverts.
+// kin), and this row's contract (task 3.6) is the verbatim string, so
+// converting them through the picker would change the resolved theme.
+// A text field commits any CSS color string (hex included) on blur or
+// Enter as one undoable edit, and an empty entry reverts; the field
+// keeps that verbatim-string behaviour under the format lens too,
+// since the exact string (an alpha's trailing zero, a three-digit
+// hex) is the stored value here. A palette pick is the one-commit
+// exception: it stores the swatch's hex through the same action.
 function ActionColorRow({ actionKey, label, value }: ColorRowData) {
   const { activeMode } = useEditorState();
   const dispatch = useEditorDispatch();
@@ -748,6 +873,10 @@ function ActionColorRow({ actionKey, label, value }: ColorRowData) {
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') event.currentTarget.blur();
+  };
+  const pickFromPalette = (hex: string) => {
+    if (actionKey === undefined) return;
+    dispatch({ type: 'set-action-color', mode: activeMode, key: actionKey, color: hex });
   };
 
   return (
@@ -765,26 +894,32 @@ function ActionColorRow({ actionKey, label, value }: ColorRowData) {
         />
         <Typography sx={{ fontSize: 14, lineHeight: '20px', ml: 1.5 }}>{label}</Typography>
       </Box>
-      <Box
-        sx={{
-          alignItems: 'center',
-          bgcolor: 'background.paper',
-          border: shellBorderForMode(activeMode),
-          borderRadius: '6px',
-          display: 'flex',
-          height: 32,
-          px: 1,
-        }}
-      >
-        <InputBase
-          key={value}
-          defaultValue={value}
-          fullWidth
-          inputProps={{ 'aria-label': `${label} value` }}
-          onBlur={commit}
-          onKeyDown={onKeyDown}
-          sx={{ fontSize: 13, fontWeight: 500, lineHeight: '20px', '& input': { p: 0 } }}
-        />
+      <Box sx={{ alignItems: 'center', display: 'flex' }}>
+        <Box
+          sx={{
+            alignItems: 'center',
+            bgcolor: 'background.paper',
+            border: shellBorderForMode(activeMode),
+            borderRadius: '6px',
+            display: 'flex',
+            flex: 1,
+            height: 32,
+            minWidth: 0,
+            px: 1,
+            '&:hover': { bgcolor: 'action.hover' },
+          }}
+        >
+          <InputBase
+            key={value}
+            defaultValue={value}
+            fullWidth
+            inputProps={{ 'aria-label': `${label} value` }}
+            onBlur={commit}
+            onKeyDown={onKeyDown}
+            sx={{ fontSize: 13, fontWeight: 500, lineHeight: '20px', '& input': { p: 0 } }}
+          />
+        </Box>
+        <MuiPaletteButton label={label} mode={activeMode} onPick={pickFromPalette} />
       </Box>
     </Stack>
   );
@@ -828,7 +963,17 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
   const [query, setQuery] = useState('');
   const [pickerRowKey, setPickerRowKey] = useState<string | null>(null);
   const [pickerAnchor, setPickerAnchor] = useState<HTMLElement | null>(null);
+  // The color format lens (task 3.8): a UI preference like the panel
+  // width, persisted in localStorage, cycled from the picker's format
+  // switcher and shared by every picker-backed row's field.
+  const [colorFormat, setColorFormat] = useState<ColorDisplayFormat>(readStoredColorFormat);
   const palette = project.colorSchemes[activeMode].palette;
+
+  const cycleColorFormat = () => {
+    const next = nextColorFormat(colorFormat);
+    setColorFormat(next);
+    storeColorFormat(next);
+  };
 
   const openPicker = (rowKey: string, anchor: HTMLElement) => {
     setPickerRowKey(rowKey);
@@ -933,7 +1078,9 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
                 <ColorSection
                   key={section.title}
                   {...section}
+                  colorFormat={colorFormat}
                   onClosePicker={closePicker}
+                  onCycleColorFormat={cycleColorFormat}
                   onOpenPicker={openPicker}
                   pickerAnchor={pickerAnchor}
                   pickerRowKey={pickerRowKey}

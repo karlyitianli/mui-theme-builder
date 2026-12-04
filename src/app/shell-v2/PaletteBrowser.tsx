@@ -6,12 +6,14 @@ import { filterMuiPalette } from './mui-palette';
 import { shellBorderForMode } from './shell-border';
 
 // The MUI palette browser (task 3.3), rendered inside the ColorPicker
-// popover under its "MUI palette" toggle: a search field over the
-// official @mui/material/colors tokens (see mui-palette.ts), grouped
-// by family, one button per swatch showing the token name, its hex,
-// and the color itself. Picking a swatch hands the hex to the picker,
-// which commits it through the row's usual action, so a pick is one
-// undoable edit and pins a semantic variant exactly like a typed hex.
+// popover under its "MUI palette" toggle and, since task 3.8, inside
+// the per-row palette menu (MuiPaletteButton.tsx): a search field over
+// the official @mui/material/colors tokens (see mui-palette.ts),
+// grouped by family, one button per swatch showing the token name,
+// its hex, and the color itself. Picking a swatch hands the hex to
+// the host, which commits it through the row's usual action, so a pick
+// is one undoable edit and pins a semantic variant exactly like a
+// typed hex.
 //
 // The browser is builder chrome: it renders in the shell theme, and
 // only the picked hex enters the edited theme.
@@ -20,14 +22,17 @@ interface PaletteBrowserProps {
   label: string;
   mode: PreviewMode;
   onPick: (hex: string) => void;
+  // The picker's toggle leaves a gap above the browser; the palette
+  // menu's paper already pads its content, so it turns the gap off.
+  topMargin?: boolean;
 }
 
-export function PaletteBrowser({ label, mode, onPick }: PaletteBrowserProps) {
+export function PaletteBrowser({ label, mode, onPick, topMargin = true }: PaletteBrowserProps) {
   const [query, setQuery] = useState('');
   const families = useMemo(() => filterMuiPalette(query), [query]);
 
   return (
-    <Box sx={{ mt: 1.5 }}>
+    <Box sx={{ mt: topMargin ? 1.5 : 0 }}>
       <Box
         sx={{
           alignItems: 'center',

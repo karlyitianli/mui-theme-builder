@@ -1,11 +1,13 @@
 import { useReducer } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { findThemePreset, type ThemeProject } from '../../domain/project';
 import { EditorDispatchContext, EditorStateContext } from '../../state/editor-context-value';
 import { useEditorState } from '../../state/editor-hooks';
 import { createInitialEditorState, editorReducer } from '../../state/editor-reducer';
+import { createShellTheme } from './shell-theme';
 import { TokenPanel } from './TokenPanel';
 
 // Phase 5: the v2 token panels actually edit the project. These tests run
@@ -54,11 +56,13 @@ function probeMode(): string {
   return parsed.activeMode;
 }
 
-// Clicking a row's hex box opens its color picker; the picker's HEX
-// field carries the same `${label} hex value` label the Phase 5 inline
-// input had, and blurring it commits, so the helper's shape is unchanged.
-function editHex(hexText: string, label: string, nextValue: string) {
-  fireEvent.click(screen.getByText(hexText));
+// Clicking a row's value field opens its color picker; the picker's
+// HEX field carries the `${label} hex value` label, and blurring it
+// commits. Since task 3.7 the row's field is a real input located by
+// its `${label} value` aria-label (its content is the input's value,
+// not text), and labels are the tokens' code paths.
+function editHex(label: string, nextValue: string) {
+  fireEvent.click(screen.getByLabelText(`${label} value`));
   const input = screen.getByLabelText(`${label} hex value`);
   fireEvent.change(input, { target: { value: nextValue } });
   fireEvent.blur(input);
@@ -69,36 +73,36 @@ describe('TokenPanel wiring (Phase 5)', () => {
 
   it('typing a valid hex in the Color picker updates the project and the row', () => {
     renderPanel();
-    editHex('#171717', 'Primary', '#123456');
+    editHex('primary', '#123456');
     expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe('#123456');
-    expect(screen.getByText('#123456')).toBeInTheDocument();
+    expect((screen.getByLabelText('primary value') as HTMLInputElement).value).toBe('#123456');
   });
 
   it('an invalid hex reverts without touching the project, mirroring the old shell', () => {
     renderPanel();
-    editHex('#dc2626', 'Error', '#12');
+    editHex('error', '#12');
     expect(probeProject().colorSchemes.light.palette?.error).toBeUndefined();
-    expect(screen.getByText('#dc2626')).toBeInTheDocument();
+    expect((screen.getByLabelText('error value') as HTMLInputElement).value).toBe('#dc2626');
     // The picker's field falls back to the row's current color too.
-    expect((screen.getByLabelText('Error hex value') as HTMLInputElement).value).toBe('#dc2626');
+    expect((screen.getByLabelText('error hex value') as HTMLInputElement).value).toBe('#dc2626');
   });
 
   it('text colors edit through the surface action', () => {
     renderPanel();
-    editHex('#0a0a0a', 'Primary text', '#111111');
+    editHex('text.primary', '#111111');
     expect(probeProject().colorSchemes.light.palette?.text?.primary).toBe('#111111');
   });
 
   it('collapsing a Color section hides its rows and expanding brings them back', () => {
     renderPanel();
-    expect(screen.getByText('Primary')).toBeInTheDocument();
+    expect(screen.getByText('primary')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Semantic colors'));
-    expect(screen.queryByText('Primary')).not.toBeInTheDocument();
-    expect(screen.queryByText('Success')).not.toBeInTheDocument();
+    expect(screen.queryByText('primary')).not.toBeInTheDocument();
+    expect(screen.queryByText('success')).not.toBeInTheDocument();
     // Other sections are untouched.
-    expect(screen.getByText('Primary text')).toBeInTheDocument();
+    expect(screen.getByText('text.primary')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Semantic colors'));
-    expect(screen.getByText('Primary')).toBeInTheDocument();
+    expect(screen.getByText('primary')).toBeInTheDocument();
   });
 
   it('the segmented control switches the scheme the panel shows', () => {
@@ -106,10 +110,11 @@ describe('TokenPanel wiring (Phase 5)', () => {
     expect(probeMode()).toBe('light');
     fireEvent.click(screen.getByText('Dark'));
     expect(probeMode()).toBe('dark');
-    // Dark defaults: Primary and Primary text are both #fafafa, and the
-    // light Primary #171717 is gone.
-    expect(screen.getAllByText('#fafafa').length).toBeGreaterThan(0);
-    expect(screen.queryByText('#171717')).not.toBeInTheDocument();
+    // Dark defaults: primary and text.primary are both #fafafa, and
+    // the light primary #171717 is gone. Row values are input values
+    // since task 3.7, so they are read as display values, not text.
+    expect(screen.getAllByDisplayValue('#fafafa').length).toBeGreaterThan(0);
+    expect(screen.queryByDisplayValue('#171717')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Light'));
     expect(probeMode()).toBe('light');
   });
@@ -133,26 +138,26 @@ describe('TokenPanel wiring (Phase 5)', () => {
       '#a3a3a3', // text disabled
       '#e5e5e5', // divider
     ]) {
-      expect(screen.getAllByText(value).length).toBeGreaterThan(0);
+      expect(screen.getAllByDisplayValue(value).length).toBeGreaterThan(0);
     }
     fireEvent.click(screen.getByText('Dark'));
     for (const value of ['#ef4444', '#ffa726', '#29b6f6', '#66bb6a', '#262626']) {
-      expect(screen.getAllByText(value).length).toBeGreaterThan(0);
+      expect(screen.getAllByDisplayValue(value).length).toBeGreaterThan(0);
     }
     // The light-only error main is gone in the dark scheme.
-    expect(screen.queryByText('#dc2626')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('#dc2626')).not.toBeInTheDocument();
   });
 
   it('the panel search filters color rows by token name and by hex value', () => {
     renderPanel();
     const search = screen.getByLabelText('Search');
     fireEvent.change(search, { target: { value: 'error' } });
-    expect(screen.getByText('Error')).toBeInTheDocument();
-    expect(screen.queryByText('Primary')).not.toBeInTheDocument();
-    expect(screen.queryByText('Success')).not.toBeInTheDocument();
+    expect(screen.getByText('error')).toBeInTheDocument();
+    expect(screen.queryByText('primary')).not.toBeInTheDocument();
+    expect(screen.queryByText('success')).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: '#2e7d32' } });
-    expect(screen.getByText('Success')).toBeInTheDocument();
-    expect(screen.queryByText('Error')).not.toBeInTheDocument();
+    expect(screen.getByText('success')).toBeInTheDocument();
+    expect(screen.queryByText('error')).not.toBeInTheDocument();
   });
 
   it('a Typography base size edit updates the project', () => {
@@ -352,10 +357,10 @@ describe('TokenPanel semantic color variants', () => {
     return row;
   }
 
-  // Like editHex, but scoped to one row: several rows can share a hex
-  // text once derived values are on screen.
+  // Like editHex: the row's field is located by its aria-label, which
+  // is unique per row even when several rows share a value.
   function editRowHex(label: string, nextValue: string) {
-    fireEvent.click(within(rowElement(label)).getByText(/^#[0-9a-f]{6}$/));
+    fireEvent.click(screen.getByLabelText(`${label} value`));
     const input = screen.getByLabelText(`${label} hex value`);
     fireEvent.change(input, { target: { value: nextValue } });
     fireEvent.blur(input);
@@ -363,46 +368,46 @@ describe('TokenPanel semantic color variants', () => {
 
   it('shows Main, Light, and Dark rows per token, with derived values marked Auto', () => {
     renderPanel();
-    expect(screen.getByText('Primary light')).toBeInTheDocument();
-    expect(screen.getByText('Primary dark')).toBeInTheDocument();
+    expect(screen.getByText('primary.light')).toBeInTheDocument();
+    expect(screen.getByText('primary.dark')).toBeInTheDocument();
     // MUI's derivation from the default primary main #171717.
-    expect(within(rowElement('Primary light')).getByText('#454545')).toBeInTheDocument();
-    expect(within(rowElement('Primary dark')).getByText('#101010')).toBeInTheDocument();
+    expect(within(rowElement('primary.light')).getByDisplayValue('#454545')).toBeInTheDocument();
+    expect(within(rowElement('primary.dark')).getByDisplayValue('#101010')).toBeInTheDocument();
     // Six tokens times two variants, all unpinned on a fresh project.
     expect(screen.getAllByText('Auto')).toHaveLength(12);
-    expect(screen.queryByLabelText('Reset Primary light to auto')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Reset primary.light to auto')).not.toBeInTheDocument();
   });
 
   it('editing a Light row pins the value and swaps the Auto marker for a reset control', () => {
     renderPanel();
-    editRowHex('Primary light', '#123456');
+    editRowHex('primary.light', '#123456');
     expect(probeProject().colorSchemes.light.palette?.primary).toEqual({
       main: '#171717',
       light: '#123456',
     });
-    expect(within(rowElement('Primary light')).getByText('#123456')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reset Primary light to auto')).toBeInTheDocument();
+    expect(within(rowElement('primary.light')).getByDisplayValue('#123456')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reset primary.light to auto')).toBeInTheDocument();
     expect(screen.getAllByText('Auto')).toHaveLength(11);
   });
 
   it('resetting a pinned variant restores the derived value and the Auto marker', () => {
     renderPanel();
-    editRowHex('Primary light', '#123456');
-    fireEvent.click(screen.getByLabelText('Reset Primary light to auto'));
+    editRowHex('primary.light', '#123456');
+    fireEvent.click(screen.getByLabelText('Reset primary.light to auto'));
     const primary = probeProject().colorSchemes.light.palette?.primary;
     expect(primary?.light).toBeUndefined();
     expect(primary?.main).toBe('#171717');
-    expect(within(rowElement('Primary light')).getByText('#454545')).toBeInTheDocument();
+    expect(within(rowElement('primary.light')).getByDisplayValue('#454545')).toBeInTheDocument();
     expect(screen.getAllByText('Auto')).toHaveLength(12);
-    expect(screen.queryByLabelText('Reset Primary light to auto')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Reset primary.light to auto')).not.toBeInTheDocument();
   });
 
   it('editing Main re-derives the unpinned Light and Dark rows', () => {
     renderPanel();
-    editHex('#171717', 'Primary', '#6750a4');
+    editHex('primary', '#6750a4');
     expect(probeProject().colorSchemes.light.palette?.primary).toEqual({ main: '#6750a4' });
-    expect(within(rowElement('Primary light')).getByText('#8573b6')).toBeInTheDocument();
-    expect(within(rowElement('Primary dark')).getByText('#483872')).toBeInTheDocument();
+    expect(within(rowElement('primary.light')).getByDisplayValue('#8573b6')).toBeInTheDocument();
+    expect(within(rowElement('primary.dark')).getByDisplayValue('#483872')).toBeInTheDocument();
     expect(screen.getAllByText('Auto')).toHaveLength(12);
   });
 
@@ -411,7 +416,9 @@ describe('TokenPanel semantic color variants', () => {
     fireEvent.click(screen.getByText('Dark'));
     expect(screen.getAllByText('Auto')).toHaveLength(12);
     // The light scheme's derived primary light is gone with the scheme.
-    expect(within(rowElement('Primary light')).queryByText('#454545')).not.toBeInTheDocument();
+    expect(
+      within(rowElement('primary.light')).queryByDisplayValue('#454545'),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -431,7 +438,7 @@ describe('TokenPanel Grey and Action sections (task 3.6)', () => {
   }
 
   function editRowHex(label: string, nextValue: string) {
-    fireEvent.click(within(rowElement(label)).getByText(/^#[0-9a-f]{6}$/));
+    fireEvent.click(screen.getByLabelText(`${label} value`));
     const input = screen.getByLabelText(`${label} hex value`);
     fireEvent.change(input, { target: { value: nextValue } });
     fireEvent.blur(input);
@@ -440,67 +447,289 @@ describe('TokenPanel Grey and Action sections (task 3.6)', () => {
   it('shows the Grey ramp at MUI defaults and the Action rows for the scheme', () => {
     renderPanel();
     expect(screen.getByText('Grey')).toBeInTheDocument();
-    expect(within(rowElement('Grey 500')).getByText('#9e9e9e')).toBeInTheDocument();
-    expect(within(rowElement('Grey 900')).getByText('#212121')).toBeInTheDocument();
+    expect(within(rowElement('grey.500')).getByDisplayValue('#9e9e9e')).toBeInTheDocument();
+    expect(within(rowElement('grey.900')).getByDisplayValue('#212121')).toBeInTheDocument();
     expect(screen.getByText('Action')).toBeInTheDocument();
-    expect((screen.getByLabelText('Hover value') as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText('action.hover value') as HTMLInputElement).value).toBe(
       'rgba(0, 0, 0, 0.04)',
     );
-    expect((screen.getByLabelText('Hover opacity value') as HTMLInputElement).value).toBe('0.04');
-    expect((screen.getByLabelText('Activated opacity value') as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText('action.hoverOpacity value') as HTMLInputElement).value).toBe(
+      '0.04',
+    );
+    expect((screen.getByLabelText('action.activatedOpacity value') as HTMLInputElement).value).toBe(
       '0.12',
     );
   });
 
   it('editing a Grey row through the picker stores the shade for the scheme', () => {
     renderPanel();
-    editRowHex('Grey 500', '#123456');
+    editRowHex('grey.500', '#123456');
     expect(probeProject().colorSchemes.light.palette?.grey?.[500]).toBe('#123456');
-    expect(within(rowElement('Grey 500')).getByText('#123456')).toBeInTheDocument();
+    expect(within(rowElement('grey.500')).getByDisplayValue('#123456')).toBeInTheDocument();
     // The rest of the ramp stays at the stored defaults.
     expect(probeProject().colorSchemes.light.palette?.grey?.[900]).toBe('#212121');
   });
 
   it('editing an Action color field stores the string, and an empty entry reverts', () => {
     renderPanel();
-    const hover = screen.getByLabelText('Hover value');
+    const hover = screen.getByLabelText('action.hover value');
     fireEvent.change(hover, { target: { value: 'rgba(0, 0, 0, 0.10)' } });
     fireEvent.blur(hover);
     expect(probeProject().colorSchemes.light.palette?.action?.hover).toBe('rgba(0, 0, 0, 0.10)');
 
-    const active = screen.getByLabelText('Active value');
+    const active = screen.getByLabelText('action.active value');
     fireEvent.change(active, { target: { value: '' } });
     fireEvent.blur(active);
     expect(probeProject().colorSchemes.light.palette?.action?.active).toBe('rgba(0, 0, 0, 0.54)');
-    expect((screen.getByLabelText('Active value') as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText('action.active value') as HTMLInputElement).value).toBe(
       'rgba(0, 0, 0, 0.54)',
     );
   });
 
   it('opacity fields commit decimals, clamp to 0 to 1, and revert invalid entries', () => {
     renderPanel();
-    const hoverOpacity = screen.getByLabelText('Hover opacity value');
+    const hoverOpacity = screen.getByLabelText('action.hoverOpacity value');
     fireEvent.change(hoverOpacity, { target: { value: '0.5' } });
     fireEvent.blur(hoverOpacity);
     expect(probeProject().colorSchemes.light.palette?.action?.hoverOpacity).toBe(0.5);
 
-    const selectedOpacity = screen.getByLabelText('Selected opacity value');
+    const selectedOpacity = screen.getByLabelText('action.selectedOpacity value');
     fireEvent.change(selectedOpacity, { target: { value: '2' } });
     fireEvent.blur(selectedOpacity);
     expect(probeProject().colorSchemes.light.palette?.action?.selectedOpacity).toBe(1);
 
-    const focusOpacity = screen.getByLabelText('Focus opacity value');
+    const focusOpacity = screen.getByLabelText('action.focusOpacity value');
     fireEvent.change(focusOpacity, { target: { value: 'abc' } });
     fireEvent.blur(focusOpacity);
     expect(probeProject().colorSchemes.light.palette?.action?.focusOpacity).toBe(0.12);
-    expect((screen.getByLabelText('Focus opacity value') as HTMLInputElement).value).toBe('0.12');
+    expect((screen.getByLabelText('action.focusOpacity value') as HTMLInputElement).value).toBe('0.12');
   });
 
   it('the Dark scheme shows its own action values while the grey ramp is unchanged', () => {
     renderPanel();
     fireEvent.click(screen.getByText('Dark'));
-    expect((screen.getByLabelText('Active value') as HTMLInputElement).value).toBe('#fff');
-    expect((screen.getByLabelText('Hover opacity value') as HTMLInputElement).value).toBe('0.08');
-    expect(within(rowElement('Grey 500')).getByText('#9e9e9e')).toBeInTheDocument();
+    expect((screen.getByLabelText('action.active value') as HTMLInputElement).value).toBe('#fff');
+    expect((screen.getByLabelText('action.hoverOpacity value') as HTMLInputElement).value).toBe('0.08');
+    expect(within(rowElement('grey.500')).getByDisplayValue('#9e9e9e')).toBeInTheDocument();
+  });
+});
+
+// Task 3.7 (Batch C of the Dec 4, 2026 video tasks): every Color panel
+// label is the token's code path in the exported theme, and the color
+// value fields are real text inputs: nominally 228px wide (3x the old
+// display box), flexing with the row, with the shell palette's hover
+// gray. Typing a valid hex commits on Enter or blur as one undo step
+// and invalid text reverts; the probe reads the undo stack length
+// back, so "one commit, one step" is asserted, not assumed.
+describe('TokenPanel color labels and value inputs (task 3.7)', () => {
+  afterEach(() => cleanup());
+
+  function Probe() {
+    const state = useEditorState();
+    return (
+      <div data-testid="probe-3-7">
+        {JSON.stringify({ past: state.past.length, project: state.project })}
+      </div>
+    );
+  }
+
+  function renderPanel37() {
+    function Harness() {
+      const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+        ...createInitialEditorState(),
+        activePreset: 'black' as const,
+        project: findThemePreset('black').createProject(),
+      }));
+      return (
+        <EditorStateContext value={state}>
+          <EditorDispatchContext value={dispatch}>
+            <TokenPanel />
+            <Probe />
+          </EditorDispatchContext>
+        </EditorStateContext>
+      );
+    }
+    return render(<Harness />);
+  }
+
+  function probePast37(): number {
+    const parsed = JSON.parse(screen.getByTestId('probe-3-7').textContent ?? '{}') as {
+      past: number;
+    };
+    return parsed.past;
+  }
+
+  function probeProject37(): ThemeProject {
+    const parsed = JSON.parse(screen.getByTestId('probe-3-7').textContent ?? '{}') as {
+      project: ThemeProject;
+    };
+    return parsed.project;
+  }
+
+  function fieldInput(label: string): HTMLInputElement {
+    return screen.getByLabelText(`${label} value`) as HTMLInputElement;
+  }
+
+  // The bordered box around a row's input: input -> InputBase root ->
+  // field box.
+  function fieldBox(label: string): HTMLElement {
+    const box = fieldInput(label).parentElement?.parentElement;
+    if (!box) throw new Error(`field box for ${label} not found`);
+    return box;
+  }
+
+  // The generated CSS rules that style an element, gathered from the
+  // document's style tags (the shell-theme.test.tsx pattern): jsdom
+  // has no layout, so the field's width, flex, and hover behaviour
+  // are pinned at the rule level rather than by measuring boxes.
+  function rulesFor(el: HTMLElement): string {
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    const classes = Array.from(el.classList);
+    return css
+      .split('}')
+      .filter((chunk) => classes.some((cls) => chunk.includes(`.${cls}`)))
+      .join('}');
+  }
+
+  it('labels every color token by its theme code path', () => {
+    renderPanel37();
+    for (const label of [
+      'text.primary',
+      'text.secondary',
+      'text.disabled',
+      'primary',
+      'primary.light',
+      'primary.dark',
+      'secondary',
+      'secondary.light',
+      'secondary.dark',
+      'error',
+      'error.light',
+      'error.dark',
+      'warning',
+      'warning.light',
+      'warning.dark',
+      'info',
+      'info.light',
+      'info.dark',
+      'success',
+      'success.light',
+      'success.dark',
+      'background.default',
+      'background.paper',
+      'divider',
+      'grey.50',
+      'grey.500',
+      'grey.900',
+      'action.active',
+      'action.hover',
+      'action.selected',
+      'action.disabled',
+      'action.disabledBackground',
+      'action.focus',
+      'action.hoverOpacity',
+      'action.selectedOpacity',
+      'action.disabledOpacity',
+      'action.focusOpacity',
+      'action.activatedOpacity',
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    // The pre-3.7 display names are gone; the section headers keep
+    // theirs ('Semantic colors', 'Surfaces', 'Grey', 'Action').
+    for (const old of [
+      'Primary text',
+      'Secondary text',
+      'Disabled text',
+      'Primary light',
+      'Page background',
+      'Surface',
+      'Divider',
+      'Grey 500',
+      'Disabled background',
+      'Hover opacity',
+    ]) {
+      expect(screen.queryByText(old)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText('Semantic colors')).toBeInTheDocument();
+    expect(screen.getByText('Surfaces')).toBeInTheDocument();
+  });
+
+  it('typing a valid hex in a row field commits on blur as one undo step', () => {
+    renderPanel37();
+    const input = fieldInput('primary');
+    fireEvent.change(input, { target: { value: '#123456' } });
+    // Typing alone edits nothing, and no picker opens for it.
+    expect(probePast37()).toBe(0);
+    expect(screen.queryByTestId('color-picker-square')).not.toBeInTheDocument();
+    fireEvent.blur(input);
+    expect(probeProject37().colorSchemes.light.palette?.primary?.main).toBe('#123456');
+    expect(probePast37()).toBe(1);
+    expect(fieldInput('primary').value).toBe('#123456');
+  });
+
+  it('typing a valid hex and pressing Enter commits as one undo step', () => {
+    renderPanel37();
+    const input = fieldInput('text.primary');
+    fireEvent.change(input, { target: { value: '#111111' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(probeProject37().colorSchemes.light.palette?.text?.primary).toBe('#111111');
+    expect(probePast37()).toBe(1);
+    expect(fieldInput('text.primary').value).toBe('#111111');
+  });
+
+  it('a typed hex is stored lowercased, like the picker commits', () => {
+    renderPanel37();
+    const input = fieldInput('primary');
+    fireEvent.change(input, { target: { value: '#ABCDEF' } });
+    fireEvent.blur(input);
+    expect(probeProject37().colorSchemes.light.palette?.primary?.main).toBe('#abcdef');
+    expect(probePast37()).toBe(1);
+  });
+
+  it('an invalid entry reverts on blur without dispatching', () => {
+    renderPanel37();
+    const input = fieldInput('primary');
+    fireEvent.change(input, { target: { value: '#12' } });
+    fireEvent.blur(input);
+    expect(probeProject37().colorSchemes.light.palette?.primary?.main).toBeUndefined();
+    expect(probePast37()).toBe(0);
+    expect(input.value).toBe('#171717');
+  });
+
+  it('the value field carries the 228px nominal width and flexes with the row', () => {
+    renderPanel37();
+    const rules = rulesFor(fieldBox('primary'));
+    expect(rules).toContain('width:228px');
+    expect(rules).toContain('max-width:228px');
+    expect(rules).toContain('flex:1 1 auto');
+    expect(rules).toContain('min-width:0;');
+  });
+
+  it('the field hover gray comes from the shell palette', () => {
+    function Harness() {
+      const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+        ...createInitialEditorState(),
+        activePreset: 'black' as const,
+        project: findThemePreset('black').createProject(),
+      }));
+      return (
+        <ThemeProvider theme={createShellTheme('light')}>
+          <EditorStateContext value={state}>
+            <EditorDispatchContext value={dispatch}>
+              <TokenPanel />
+            </EditorDispatchContext>
+          </EditorStateContext>
+        </ThemeProvider>
+      );
+    }
+    render(<Harness />);
+    const rules = rulesFor(fieldBox('primary'));
+    // The field's own :hover rule paints it with the shell theme's
+    // action.hover variable, never a project-theme color.
+    expect(rules).toContain(':hover');
+    expect(rules).toContain('background-color:var(--shell-palette-action-hover)');
   });
 });

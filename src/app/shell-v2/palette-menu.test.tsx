@@ -1,0 +1,157 @@
+import { useReducer } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { findThemePreset, type ThemeProject } from '../../domain/project';
+import { EditorDispatchContext, EditorStateContext } from '../../state/editor-context-value';
+import { useEditorState } from '../../state/editor-hooks';
+import { createInitialEditorState, editorReducer } from '../../state/editor-reducer';
+import { TokenPanel } from './TokenPanel';
+
+// The per-row MUI palette button and its menu (task 3.8): every color
+// row carries the logomark button at its right; clicking it opens the
+// searchable palette menu for that row (never the color picker), and
+// picking a swatch commits the hex through the row's usual action as
+// one undo step and closes the menu. The probe reads the undo stack
+// length back, so "one pick, one step" is asserted, not assumed. The
+// menu's browser is the same PaletteBrowser the picker carries (task
+// 3.3); its in-picker path stays covered in palette-browser.test.tsx.
+function Probe() {
+  const state = useEditorState();
+  return (
+    <div data-testid="probe">
+      {JSON.stringify({
+        activeMode: state.activeMode,
+        past: state.past.length,
+        project: state.project,
+      })}
+    </div>
+  );
+}
+
+function renderPanel() {
+  function Harness() {
+    const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+      ...createInitialEditorState(),
+      activePreset: 'black' as const,
+      project: findThemePreset('black').createProject(),
+    }));
+    return (
+      <EditorStateContext value={state}>
+        <EditorDispatchContext value={dispatch}>
+          <TokenPanel />
+          <Probe />
+        </EditorDispatchContext>
+      </EditorStateContext>
+    );
+  }
+  return render(<Harness />);
+}
+
+function probeProject(): ThemeProject {
+  const parsed = JSON.parse(screen.getByTestId('probe').textContent ?? '{}') as {
+    project: ThemeProject;
+  };
+  return parsed.project;
+}
+
+function probePast(): number {
+  const parsed = JSON.parse(screen.getByTestId('probe').textContent ?? '{}') as {
+    past: number;
+  };
+  return parsed.past;
+}
+
+function paletteButton(label: string): HTMLElement {
+  return screen.getByLabelText(`Browse MUI palette for ${label}`);
+}
+
+describe('Per-row MUI palette button and menu (task 3.8)', () => {
+  afterEach(() => cleanup());
+
+  it('puts a palette button on every color row and none on the opacity rows', () => {
+    renderPanel();
+    // Text 3, semantic 18, surfaces 3, grey 10, action colors 6.
+    expect(screen.getAllByLabelText(/Browse MUI palette for /)).toHaveLength(40);
+    for (const label of ['primary', 'primary.light', 'text.primary', 'background.paper', 'divider', 'grey.500', 'action.active', 'action.disabledBackground']) {
+      expect(paletteButton(label)).toBeInTheDocument();
+    }
+    for (const label of ['action.hoverOpacity', 'action.selectedOpacity', 'action.disabledOpacity', 'action.focusOpacity', 'action.activatedOpacity']) {
+      expect(screen.queryByLabelText(`Browse MUI palette for ${label}`)).not.toBeInTheDocument();
+    }
+    // Rendering the buttons edits nothing.
+    expect(probePast()).toBe(0);
+  });
+
+  it('clicking the button opens the palette menu, not the color picker', () => {
+    renderPanel();
+    fireEvent.click(paletteButton('primary'));
+    expect(screen.getByTestId('mui-palette-list')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search MUI palette for primary')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'blue 500 #2196f3' })).toBeInTheDocument();
+    expect(screen.queryByTestId('color-picker-square')).not.toBeInTheDocument();
+    expect(probePast()).toBe(0);
+  });
+
+  it('the menu search filters by name, shade, and hex', () => {
+    renderPanel();
+    fireEvent.click(paletteButton('primary'));
+    const search = screen.getByLabelText('Search MUI palette for primary');
+
+    fireEvent.change(search, { target: { value: 'blue500' } });
+    expect(screen.getByRole('button', { name: 'blue 500 #2196f3' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'red 500 #f44336' })).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'ff5722' } });
+    expect(screen.getByRole('button', { name: 'deep orange 500 #ff5722' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'blue 500 #2196f3' })).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'A700' } });
+    expect(screen.getByRole('button', { name: 'amber a700 #ffab00' })).toBeInTheDocument();
+  });
+
+  it('picking a swatch commits its hex as one undo step and closes the menu', () => {
+    renderPanel();
+    fireEvent.click(paletteButton('primary'));
+    fireEvent.click(screen.getByRole('button', { name: 'blue 500 #2196f3' }));
+
+    expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe('#2196f3');
+    expect(probePast()).toBe(1);
+    expect(screen.queryByTestId('mui-palette-list')).not.toBeInTheDocument();
+    expect((screen.getByLabelText('primary value') as HTMLInputElement).value).toBe('#2196f3');
+  });
+
+  it('picking a swatch on an Auto variant row pins it in one undo step', () => {
+    renderPanel();
+    fireEvent.click(paletteButton('primary.light'));
+    const search = screen.getByLabelText('Search MUI palette for primary.light');
+    fireEvent.change(search, { target: { value: 'red 500' } });
+    fireEvent.click(screen.getByRole('button', { name: 'red 500 #f44336' }));
+
+    expect(probeProject().colorSchemes.light.palette?.primary).toEqual({
+      main: '#171717',
+      light: '#f44336',
+    });
+    expect(probePast()).toBe(1);
+    expect(screen.getByLabelText('Reset primary.light to auto')).toBeInTheDocument();
+  });
+
+  it('the button on an Action color row commits through the action color action', () => {
+    renderPanel();
+    fireEvent.click(paletteButton('action.active'));
+    fireEvent.click(screen.getByRole('button', { name: 'blue 500 #2196f3' }));
+    expect(probeProject().colorSchemes.light.palette?.action?.active).toBe('#2196f3');
+    expect(probePast()).toBe(1);
+    expect(screen.queryByTestId('mui-palette-list')).not.toBeInTheDocument();
+  });
+
+  it('Escape closes the menu without committing', () => {
+    renderPanel();
+    fireEvent.click(paletteButton('primary'));
+    expect(screen.getByTestId('mui-palette-list')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('mui-palette-list')).not.toBeInTheDocument();
+    expect(probePast()).toBe(0);
+    expect(probeProject().colorSchemes.light.palette?.primary?.main).toBeUndefined();
+  });
+});
