@@ -19,6 +19,7 @@ import {
   Typography,
 } from '@mui/material';
 
+import { isPristineProject } from '../../domain/project';
 import { GeneratedCodeDrawer } from '../../generator/GeneratedCodeDrawer';
 import { PreviewBoundary } from '../../preview/PreviewBoundary';
 import { PreviewProvider } from '../../preview/PreviewProvider';
@@ -66,10 +67,18 @@ import { useProjectReset } from './use-project-reset';
 // card's internal padding is a fixed pixel value for the same reason.
 
 function ShellTopBar() {
-  const { activeMode, future, past, project } = useEditorState();
+  const { activeMode, activePreset, future, past, project } = useEditorState();
   const dispatch = useEditorDispatch();
-  const { cancelReset, confirmOpen, confirmReset, requestReset } = useProjectReset();
+  const { cancelReset, confirmOpen, confirmPresetName, confirmReset, requestReset } =
+    useProjectReset();
   const [codeOpen, setCodeOpen] = useState(false);
+  // Reset has nothing to restore while the project still matches the
+  // active preset's factory defaults exactly, so it stays disabled
+  // until the first edit (Karl's Dec 4, 2026 video). The comparison
+  // lives in isPristineProject (theme-presets.ts); a reset, a preset
+  // switch, and undoing every edit all land back on a factory-equal
+  // project and re-disable the button on their own.
+  const resetDisabled = isPristineProject(project, activePreset);
 
   return (
     <Box
@@ -154,6 +163,7 @@ function ShellTopBar() {
 
         <Button
           color="inherit"
+          disabled={resetDisabled}
           onClick={requestReset}
           startIcon={<ArrowClockwiseIcon size={14} />}
           sx={{ color: 'text.secondary', height: 32, minHeight: 32 }}
@@ -176,6 +186,7 @@ function ShellTopBar() {
         onCancel={cancelReset}
         onConfirm={confirmReset}
         open={confirmOpen}
+        presetName={confirmPresetName}
       />
       <GeneratedCodeDrawer onClose={() => setCodeOpen(false)} open={codeOpen} project={project} />
     </Box>

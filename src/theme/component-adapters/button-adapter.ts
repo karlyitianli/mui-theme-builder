@@ -1,11 +1,14 @@
 import type { ThemeOptions } from '@mui/material/styles';
 
+import { deriveContainedPrimaryRecipe } from '../../domain/components/button-recipe';
 import type {
   ButtonContainedPrimaryRecipe,
   ButtonContainedPrimarySchemeStyle,
   ButtonContainedPrimaryStateStyle,
   ButtonSettings,
 } from '../../domain/components/button.types';
+import { paletteColorMain } from '../palette-adapter';
+import { shadcnPalettes } from '../shadcn-baseline';
 
 // The key theme.applyStyles('dark', ...) produces for this builder's
 // themes. projectToThemeOptions pins cssVariables.colorSchemeSelector
@@ -65,23 +68,52 @@ function containedPrimaryVariant(recipe: ButtonContainedPrimaryRecipe): MuiButto
 }
 
 // The same recipe for a theme built per mode rather than per
-// colorSchemes (the app shell, shell-theme.ts): the block for the
-// theme's own mode becomes the variant's base style, so the flip
-// happens by construction when the theme is rebuilt for the other
-// mode, and no scheme selector key is involved.
-export function containedPrimaryVariantForMode(
-  recipe: ButtonContainedPrimaryRecipe,
-  mode: 'light' | 'dark',
+// colorSchemes (the app shell, shell-theme.ts): the caller derives
+// the style for the theme's own mode and it becomes the variant's
+// base style, so the flip happens by construction when the theme is
+// rebuilt for the other mode, and no scheme selector key is
+// involved.
+export function containedPrimaryVariantForStyle(
+  style: ButtonContainedPrimarySchemeStyle,
 ): MuiButtonVariant {
   return {
     props: { color: 'primary', variant: 'contained' },
-    style: schemeStyle(recipe[mode]),
+    style: schemeStyle(style),
   };
 }
 
-export function buttonSettingsToMui(settings?: ButtonSettings): ThemeOptions['components'] {
+// The per-scheme primary main colors the recipe derives from
+// (task 1.7). projectToThemeOptions passes the project's resolved
+// mains (its stored palette merged over the baseline, the same
+// values the palette block carries); a caller that passes none gets
+// the baseline's own mains, which is the primary an unedited project
+// resolves to anyway.
+export interface ButtonRecipePrimaries {
+  light?: string;
+  dark?: string;
+}
+
+export function buttonSettingsToMui(
+  settings?: ButtonSettings,
+  primaries?: ButtonRecipePrimaries,
+): ThemeOptions['components'] {
   if (!settings) return {};
   const style = settings.style;
+  // The recipe is an opt-in marker in the project data (task 1.7):
+  // its values are derived here, at theme-build time, from the
+  // active schemes' primaries, so the variant in the options (and
+  // therefore in the preview and in the exported theme.tsx) always
+  // reflects the current primary. A stored value that is present but
+  // not the marker is a pre-1.7 project's literal recipe; presence
+  // is the opt-in either way (migration rewrites those to the
+  // marker on load).
+  const recipe: ButtonContainedPrimaryRecipe | undefined =
+    settings.containedPrimaryRecipe === undefined
+      ? undefined
+      : deriveContainedPrimaryRecipe(
+          primaries?.light ?? paletteColorMain(shadcnPalettes.light.primary) ?? '#171717',
+          primaries?.dark ?? paletteColorMain(shadcnPalettes.dark.primary) ?? '#fafafa',
+        );
 
   return {
     MuiButton: {
@@ -106,9 +138,7 @@ export function buttonSettingsToMui(settings?: ButtonSettings): ThemeOptions['co
       // recipe (the Default preset, every older project) must not
       // gain a variants key, so its merged options stay exactly what
       // they were before the recipe existed.
-      ...(settings.containedPrimaryRecipe === undefined
-        ? {}
-        : { variants: [containedPrimaryVariant(settings.containedPrimaryRecipe)] }),
+      ...(recipe === undefined ? {} : { variants: [containedPrimaryVariant(recipe)] }),
     },
   };
 }

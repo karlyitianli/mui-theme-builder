@@ -229,18 +229,18 @@ const tokenTabs = ['Color', 'Typography', 'Spacing', 'Radius', 'Shadows', 'Other
 type TokenTab = (typeof tokenTabs)[number];
 
 // The preset selector (Phase 4, two presets since Nov 26, 2026): it
-// opens a menu listing the presets (Black, the shadcn-styled baseline,
-// and Default, MUI's actual defaults; see theme-presets.ts). Choosing
-// one loads that preset's project through the shared reset flow
-// (use-project-reset.ts), including the dirty confirm when there are
-// edits to lose. Choosing Black rode the plain reset until Dec 3, 2026,
-// when the startup preset moved to Default and the reset stopped
-// tracking it, so both items now name their preset. The row shows the
-// session's active preset from the editor state, with that preset's
-// swatch dots.
+// opens a menu listing the presets in registry order (Default first,
+// MUI's actual defaults, then Black, the shadcn-styled baseline; see
+// theme-presets.ts). Choosing one loads that preset's project through
+// the shared reset flow (use-project-reset.ts), including the dirty
+// confirm when there are edits to lose. Choosing Black rode the plain
+// reset until Dec 3, 2026, when the startup preset moved to Default and
+// the reset stopped tracking it, so both items now name their preset.
+// The row shows the session's active preset from the editor state,
+// with that preset's swatch dots.
 function PresetRow({ mode }: { mode: PreviewMode }) {
   const { activePreset } = useEditorState();
-  const { cancelReset, confirmOpen, confirmReset, requestPreset } =
+  const { cancelReset, confirmOpen, confirmPresetName, confirmReset, requestPreset } =
     useProjectReset();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const preset = findThemePreset(activePreset);
@@ -303,6 +303,7 @@ function PresetRow({ mode }: { mode: PreviewMode }) {
         onCancel={cancelReset}
         onConfirm={confirmReset}
         open={confirmOpen}
+        presetName={confirmPresetName}
       />
     </>
   );

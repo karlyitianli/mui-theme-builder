@@ -7,23 +7,32 @@ import {
   DialogTitle,
 } from '@mui/material';
 
-// The reset confirm for the v2 shell (Phase 4), mirroring the original
-// toolbar's dialog word for word. Shown by useProjectReset's callers when
-// a reset or preset change would bury edits; see use-project-reset.ts.
+// The reset confirm for the v2 shell (Phase 4). Shown by
+// useProjectReset's callers when a reset or preset change would bury
+// edits; see use-project-reset.ts. The copy names the preset being
+// restored (the active preset for a reset, the chosen preset for a
+// switch), because a reset now stays on the active preset instead of
+// always returning to MUI defaults (Karl's Dec 4, 2026 video).
 interface ResetProjectDialogProps {
   onCancel: () => void;
   onConfirm: () => void;
   open: boolean;
+  presetName: string;
 }
 
-export function ResetProjectDialog({ onCancel, onConfirm, open }: ResetProjectDialogProps) {
+export function ResetProjectDialog({
+  onCancel,
+  onConfirm,
+  open,
+  presetName,
+}: ResetProjectDialogProps) {
   return (
     <Dialog onClose={onCancel} open={open}>
       <DialogTitle>Reset the entire theme?</DialogTitle>
       <DialogContent>
         <DialogContentText>
-          This returns both color schemes and every component to MUI defaults. You can undo the
-          reset afterward.
+          This returns both color schemes and every component to the {presetName} preset's
+          defaults. You can undo the reset afterward.
         </DialogContentText>
       </DialogContent>
       <DialogActions>

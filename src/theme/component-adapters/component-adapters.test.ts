@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ButtonContainedPrimaryRecipe } from '../../domain/components/button.types';
 import type { ThemeProject } from '../../domain/project';
 import { defaultProjectFixture } from '../../fixtures/theme-project.fixtures';
 import { projectToThemeOptions } from '../project-to-theme-options';
@@ -146,42 +145,19 @@ describe('merged theme options keep earlier defaultProps (task 1.2)', () => {
   });
 });
 
-// Task 1.6 (PROJECT_STATUS.md): a stored contained primary recipe
-// becomes a MuiButton theme variant. The translation is pinned with
-// marker values here; the real recipe values are pinned at the
-// options level in theme-presets.test.ts.
-describe('buttonSettingsToMui contained primary recipe (task 1.6)', () => {
-  const recipe: ButtonContainedPrimaryRecipe = {
-    light: {
-      color: 'light-text',
-      backgroundColor: 'light-bg',
-      backgroundImage: 'light-gradient',
-      border: 'light-border',
-      boxShadow: 'light-shadow',
-      hover: {
-        backgroundColor: 'light-hover-bg',
-        backgroundImage: 'none',
-        boxShadow: 'none',
-      },
-      active: { backgroundColor: 'light-active-bg' },
-    },
-    dark: {
-      color: 'dark-text',
-      backgroundColor: 'dark-bg',
-      backgroundImage: 'dark-gradient',
-      border: 'dark-border',
-      boxShadow: 'dark-shadow',
-      hover: {
-        backgroundColor: 'dark-hover-bg',
-        backgroundImage: 'none',
-        boxShadow: 'none',
-      },
-      active: { backgroundColor: 'dark-active-bg' },
-    },
-  };
-
-  it('emits the recipe as one contained primary variant, dark block under the applyStyles selector key', () => {
-    const components = buttonSettingsToMui({ containedPrimaryRecipe: recipe });
+// Task 1.6 (PROJECT_STATUS.md): the contained primary recipe opt-in
+// becomes a MuiButton theme variant. Since task 1.7 the settings
+// carry only the marker and the adapter derives the values from the
+// primaries it is handed, so the translation is pinned here with the
+// derivation's output for Black's primaries (the derivation itself
+// is pinned in button-recipe.test.ts); the options-level pins live
+// in theme-presets.test.ts.
+describe('buttonSettingsToMui contained primary recipe (tasks 1.6 and 1.7)', () => {
+  it('emits the derived recipe as one contained primary variant, dark block under the applyStyles selector key', () => {
+    const components = buttonSettingsToMui(
+      { containedPrimaryRecipe: true },
+      { light: '#171717', dark: '#fafafa' },
+    );
     const button = components?.MuiButton as {
       variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
     };
@@ -189,33 +165,48 @@ describe('buttonSettingsToMui contained primary recipe (task 1.6)', () => {
       {
         props: { color: 'primary', variant: 'contained' },
         style: {
-          color: 'light-text',
-          backgroundColor: 'light-bg',
-          backgroundImage: 'light-gradient',
-          boxShadow: 'light-shadow',
-          border: 'light-border',
+          color: 'white',
+          backgroundColor: 'hsl(0, 0%, 3%)',
+          backgroundImage: 'linear-gradient(to bottom, hsl(0, 0%, 25%), hsl(0, 0%, 6%))',
+          boxShadow: 'inset 0 1px 0 hsl(0, 0%, 35%), inset 0 -1px 0 1px hsl(0, 0%, 0%)',
+          border: '1px solid hsl(0, 0%, 25%)',
           '&:hover': {
-            backgroundColor: 'light-hover-bg',
+            backgroundColor: 'hsl(0, 0%, 25%)',
             backgroundImage: 'none',
             boxShadow: 'none',
           },
-          '&:active': { backgroundColor: 'light-active-bg' },
+          '&:active': { backgroundColor: 'hsl(0, 0%, 6%)' },
           '*:where([data-dark]) &': {
-            color: 'dark-text',
-            backgroundColor: 'dark-bg',
-            backgroundImage: 'dark-gradient',
-            boxShadow: 'dark-shadow',
-            border: 'dark-border',
+            color: 'black',
+            backgroundColor: 'hsl(0, 0%, 97%)',
+            backgroundImage: 'linear-gradient(to bottom, hsl(0, 0%, 94%), hsl(0, 0%, 97%))',
+            boxShadow: 'inset 0 -1px 0 hsl(0, 0%, 80%)',
+            border: '1px solid hsl(0, 0%, 97%)',
             '&:hover': {
-              backgroundColor: 'dark-hover-bg',
+              backgroundColor: 'hsl(0, 0%, 80%)',
               backgroundImage: 'none',
               boxShadow: 'none',
             },
-            '&:active': { backgroundColor: 'dark-active-bg' },
+            '&:active': { backgroundColor: 'hsl(0, 0%, 65%)' },
           },
         },
       },
     ]);
+  });
+
+  it('derives the variant from the primaries it is handed, so the button follows the primary', () => {
+    const components = buttonSettingsToMui(
+      { containedPrimaryRecipe: true },
+      { light: '#ff0000', dark: '#ff0000' },
+    );
+    const button = components?.MuiButton as {
+      variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
+    };
+    const style = button.variants?.[0]?.style;
+    expect(style?.backgroundColor).toBe('hsl(0, 100%, 44%)');
+    expect(style?.['*:where([data-dark]) &']).toMatchObject({
+      backgroundColor: 'hsl(0, 100%, 49%)',
+    });
   });
 
   it('omits the variants key when the settings carry no recipe', () => {

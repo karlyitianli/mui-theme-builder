@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { findThemePreset } from '../domain/project';
+import { findThemePreset, isPristineProject } from '../domain/project';
 import { createInitialEditorState, editorReducer } from './editor-reducer';
 
 // The variant tests exercise seeding from a sparse project, which the
@@ -204,5 +204,68 @@ describe('editorReducer semantic color variants', () => {
     expect(undone.project.foundations?.typography?.variants?.button?.textTransform).toBe(
       'uppercase',
     );
+  });
+});
+
+// Batch A of Karl's Dec 4, 2026 video: Reset restores the active
+// preset's factory defaults in place instead of jumping back to the
+// startup preset (Default).
+describe('editorReducer reset-project (Dec 4, 2026)', () => {
+  it('reset on Black keeps Black active and restores Black values, recipe included', () => {
+    const state = blackState();
+    const edited = editorReducer(state, {
+      type: 'set-semantic-color',
+      mode: 'light',
+      role: 'primary',
+      color: '#ff0000',
+    });
+    expect(edited.project.colorSchemes.light.palette?.primary?.main).toBe('#ff0000');
+
+    const reset = editorReducer(edited, { type: 'reset-project' });
+    expect(reset.activePreset).toBe('black');
+    // Black's factory stores no primary (the baseline supplies
+    // #171717), so the stored edit is gone...
+    expect(reset.project.colorSchemes.light.palette?.primary).toBeUndefined();
+    // ...and the button recipe Karl's Black factory carries is back.
+    expect(reset.project.components?.button?.containedPrimaryRecipe).toEqual(
+      state.project.components?.button?.containedPrimaryRecipe,
+    );
+    expect(reset.project.components?.button?.containedPrimaryRecipe).toBeDefined();
+  });
+
+  it('reset on Default keeps Default active and restores Default values', () => {
+    const state = createInitialEditorState();
+    const edited = editorReducer(state, {
+      type: 'set-semantic-color',
+      mode: 'light',
+      role: 'primary',
+      color: '#ff0000',
+    });
+    const reset = editorReducer(edited, { type: 'reset-project' });
+    expect(reset.activePreset).toBe('mui-default');
+    expect(reset.project.colorSchemes.light.palette?.primary?.main).toBe('#1976d2');
+  });
+
+  it('a reset is a single history step: one undo returns the edited project', () => {
+    const state = blackState();
+    const edited = editorReducer(state, {
+      type: 'set-semantic-color',
+      mode: 'light',
+      role: 'primary',
+      color: '#ff0000',
+    });
+    expect(edited.past).toHaveLength(1);
+    const reset = editorReducer(edited, { type: 'reset-project' });
+    expect(reset.past).toHaveLength(2);
+    const undone = editorReducer(reset, { type: 'undo' });
+    expect(undone.project.colorSchemes.light.palette?.primary?.main).toBe('#ff0000');
+    expect(undone.activePreset).toBe('black');
+  });
+
+  it('the reset project is pristine for the active preset, so Reset re-disables', () => {
+    const state = blackState();
+    const edited = editorReducer(state, { type: 'set-spacing', value: 12 });
+    const reset = editorReducer(edited, { type: 'reset-project' });
+    expect(isPristineProject(reset.project, reset.activePreset)).toBe(true);
   });
 });

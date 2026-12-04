@@ -212,3 +212,64 @@ describe('migrateThemeProject foundation defaults (Phase 5)', () => {
     expect(second.project).toEqual(first.project);
   });
 });
+
+describe('migrateThemeProject recipe marker (task 1.7)', () => {
+  it('rewrites a pre-1.7 stored literal recipe to the opt-in marker', () => {
+    // A Black project saved before task 1.7 carries the recipe's
+    // literal hsl(220, ...) values under the same key. The derivation
+    // supersedes them, so load normalizes the object to the marker
+    // and reports the migration; the rest of the project is
+    // untouched.
+    const stored = {
+      ...defaultProjectFixture,
+      components: {
+        button: {
+          containedPrimaryRecipe: {
+            light: {
+              color: 'white',
+              backgroundColor: 'hsl(220, 35%, 3%)',
+              backgroundImage:
+                'linear-gradient(to bottom, hsl(220, 20%, 25%), hsl(220, 30%, 6%))',
+              border: '1px solid hsl(220, 20%, 25%)',
+              boxShadow:
+                'inset 0 1px 0 hsl(220, 20%, 35%), inset 0 -1px 0 1px hsl(220, 0%, 0%)',
+              hover: {
+                backgroundImage: 'none',
+                backgroundColor: 'hsl(220, 20%, 25%)',
+                boxShadow: 'none',
+              },
+              active: { backgroundColor: 'hsl(220, 30%, 6%)' },
+            },
+            dark: {
+              color: 'black',
+              backgroundColor: 'hsl(220, 35%, 97%)',
+              backgroundImage:
+                'linear-gradient(to bottom, hsl(220, 30%, 94%), hsl(220, 35%, 97%))',
+              border: '1px solid hsl(220, 35%, 97%)',
+              boxShadow: 'inset 0 -1px 0 hsl(220, 30%, 80%)',
+              hover: {
+                backgroundImage: 'none',
+                backgroundColor: 'hsl(220, 20%, 80%)',
+                boxShadow: 'none',
+              },
+              active: { backgroundColor: 'hsl(220, 20%, 65%)' },
+            },
+          },
+        },
+      },
+    };
+    const result = migrateThemeProject(stored);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.migrated).toBe(true);
+    expect(result.project.components?.button?.containedPrimaryRecipe).toBe(true);
+    expect(JSON.stringify(result.project)).not.toContain('hsl(220');
+  });
+
+  it('leaves a project already carrying the marker unreported', () => {
+    const result = migrateThemeProject(defaultProjectFixture);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.project.components?.button?.containedPrimaryRecipe).toBe(true);
+  });
+});

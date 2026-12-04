@@ -115,6 +115,30 @@ function withFoundationDefaults(project: ThemeProject): { project: ThemeProject;
   };
 }
 
+// Projects saved before task 1.7 stored the contained primary
+// recipe's literal values in components.button.containedPrimaryRecipe.
+// The recipe is derived from the primary token now, and the stored
+// fact is just the opt-in marker, so a stored object is rewritten to
+// the marker here. Nothing is lost by the rewrite: the adapter
+// derived from presence alone during the transition, and the old
+// literals described a fixed recipe the derivation supersedes.
+function withRecipeMarker(project: ThemeProject): { project: ThemeProject; migrated: boolean } {
+  const button = project.components?.button;
+  if (button === undefined) return { project, migrated: false };
+  const stored: unknown = button.containedPrimaryRecipe;
+  if (stored === undefined || stored === true) return { project, migrated: false };
+  return {
+    migrated: true,
+    project: {
+      ...project,
+      components: {
+        ...project.components,
+        button: { ...button, containedPrimaryRecipe: true },
+      },
+    },
+  };
+}
+
 export function migrateThemeProject(value: unknown): ProjectMigrationResult {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return { success: false, errors: ['Project must be a JSON object.'] };
@@ -136,6 +160,7 @@ export function migrateThemeProject(value: unknown): ProjectMigrationResult {
   const validation: ProjectValidationResult = validateThemeProject(value);
   if (!validation.success) return validation;
 
-  const { project, migrated } = withFoundationDefaults(validation.project);
-  return { success: true, project, migrated };
+  const foundations = withFoundationDefaults(validation.project);
+  const recipe = withRecipeMarker(foundations.project);
+  return { success: true, project: recipe.project, migrated: foundations.migrated || recipe.migrated };
 }

@@ -49,6 +49,14 @@ export function paletteSettingsToMui(
   };
 }
 
+// The main of a palette color options object, narrowed past the
+// Partial<Color> arm of the PaletteColorOptions union (which carries
+// shade keys instead of main). The same guard theme-presets uses for
+// its dots, shared from here.
+export function paletteColorMain(color: PaletteOptions['primary']): string | undefined {
+  return color !== undefined && 'main' in color ? color.main : undefined;
+}
+
 // MUI's own built-in palette per mode, created lazily on first use. The
 // baseline above carries no warning, info, or success, so for those
 // roles the effective main of an unedited project is MUI's default;

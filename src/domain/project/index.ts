@@ -2,6 +2,7 @@ export { createDefaultProject } from './create-default-project';
 export { createMuiDefaultProject } from './create-mui-default-project';
 export {
   findThemePreset,
+  isPristineProject,
   STARTUP_PRESET_ID,
   THEME_PRESETS,
   type ThemePreset,

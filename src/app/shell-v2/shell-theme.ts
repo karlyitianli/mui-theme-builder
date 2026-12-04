@@ -1,12 +1,12 @@
 import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles';
 
-import { dashboardContainedPrimaryRecipe } from '../../domain/components/button-recipe';
+import { deriveContainedPrimarySchemeStyle } from '../../domain/components/button-recipe';
 import type { PreviewMode } from '../../state/editor-state.types';
-import { containedPrimaryVariantForMode } from '../../theme/component-adapters/button-adapter';
+import { containedPrimaryVariantForStyle } from '../../theme/component-adapters/button-adapter';
 import { externalLabelComponents } from '../../theme/external-label-components';
 import { mergeThemeComponents } from '../../theme/merge-theme-components';
-import { paletteSettingsToMui } from '../../theme/palette-adapter';
-import { shadcnComponents, shadcnTypography } from '../../theme/shadcn-baseline';
+import { paletteColorMain, paletteSettingsToMui } from '../../theme/palette-adapter';
+import { shadcnComponents, shadcnPalettes, shadcnTypography } from '../../theme/shadcn-baseline';
 
 // The v2 shell's own theme, built per Karl's insulation rule
 // (Nov 25, 2026): editing tokens in the panels must not restyle the
@@ -100,12 +100,15 @@ export function createShellTheme(mode: PreviewMode): Theme {
     // bar's Export button, the export drawer's Download button)
     // carry the same Dashboard recipe as the Black preset. This is a
     // deliberate change to the shell's own prescribed button style,
-    // not project leakage: the values are the fixed recipe constants
-    // from domain/components/button-recipe.ts, the theme still reads
-    // nothing from the project, and the insulation rule stands. The
-    // shell theme is built per mode, so the recipe's flip is the
-    // mode's own block as the base style (the dark block when this
-    // theme is the dark one), with no scheme selector involved.
+    // not project leakage: since task 1.7 the recipe is derived, and
+    // here it derives from the shell's own fixed per-mode primary
+    // (the baseline palette this theme already carries, #171717 in
+    // light mode and #fafafa in dark), through the same derivation
+    // the project themes use; the theme still reads nothing from the
+    // project, and the insulation rule stands. The shell theme is
+    // built per mode, so the recipe's flip is the mode's own derived
+    // block as the base style (the dark block when this theme is the
+    // dark one), with no scheme selector involved.
     components: mergeThemeComponents(scopedComponents, {
       MuiMenu: {
         styleOverrides: {
@@ -115,7 +118,14 @@ export function createShellTheme(mode: PreviewMode): Theme {
         },
       },
       MuiButton: {
-        variants: [containedPrimaryVariantForMode(dashboardContainedPrimaryRecipe(), mode)],
+        variants: [
+          containedPrimaryVariantForStyle(
+            deriveContainedPrimarySchemeStyle(
+              paletteColorMain(shadcnPalettes[mode].primary) ?? '',
+              mode,
+            ),
+          ),
+        ],
       },
     }),
   });

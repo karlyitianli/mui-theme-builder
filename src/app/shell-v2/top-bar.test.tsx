@@ -119,31 +119,89 @@ describe('v2 top bar (Phase 4)', () => {
     expect(redo).toBeDisabled();
   });
 
-  it('reset with no edits applies immediately, without a confirm dialog', { timeout: 20000 }, () => {
+  // Batch A (Karl's Dec 4, 2026 video) replaced this test's old
+  // behaviour: a no-edit reset used to apply immediately, but Reset is
+  // now disabled while the project is pristine, so there is nothing to
+  // apply. The immediate-apply path survives for preset switches (see
+  // the no-edits Black switch below).
+  it('reset is disabled on a fresh, pristine project', { timeout: 20000 }, () => {
     renderWithShell(<PreviewArea />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('primary: #1976d2')).toBeInTheDocument();
   });
 
+  it('the preset menu lists Default first, then Black', { timeout: 20000 }, () => {
+    renderWithShell(<TokenPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Default', 'Black']);
+  });
+
   it('reset with edits asks first: Cancel keeps the edits, confirming returns to the default project', { timeout: 20000 }, async () => {
     renderWithShell(<PreviewArea />);
+    const reset = screen.getByRole('button', { name: 'Reset' });
+    expect(reset).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Edit primary' }));
+    expect(reset).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(reset);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Reset the entire theme?')).toBeInTheDocument();
+    // The confirm copy names the preset being restored.
+    expect(screen.getByText(/the Default preset's defaults/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 5000 });
     expect(screen.getByText(`primary: ${CUSTOM_PRIMARY}`)).toBeInTheDocument();
+    expect(reset).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(reset);
     fireEvent.click(screen.getByRole('button', { name: 'Reset theme' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 5000 });
     expect(screen.getByText('primary: #1976d2')).toBeInTheDocument();
+    // The reset landed back on the factory project, so Reset is
+    // disabled again.
+    expect(reset).toBeDisabled();
+  });
+
+  // The regression from Karl's Dec 4, 2026 video: resetting while
+  // Black is active used to land on Default. It must restore Black's
+  // own defaults and stay on Black.
+  it('reset on Black stays on Black and restores Black values', { timeout: 20000 }, async () => {
+    renderWithShell(
+      <>
+        <TokenPanel />
+        <PreviewArea />
+      </>,
+    );
+    const reset = screen.getByRole('button', { name: 'Reset' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Black' }));
+    expect(screen.getByText('primary: none')).toBeInTheDocument();
+    // A preset switch lands on a pristine project: Reset disabled.
+    expect(reset).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit primary' }));
+    expect(screen.getByText(`primary: ${CUSTOM_PRIMARY}`)).toBeInTheDocument();
+    expect(reset).toBeEnabled();
+
+    fireEvent.click(reset);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/the Black preset's defaults/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset theme' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 5000 });
+
+    // Black's values are back (no stored primary; the baseline's
+    // #171717 is what the preview resolves) and the session is still
+    // on Black, with Reset disabled on the restored factory project.
+    expect(screen.getByText('primary: none')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Theme preset: Black' })).toBeInTheDocument();
+    expect(reset).toBeDisabled();
   });
 
   it('choosing the Black preset with no edits loads the Black project without asking', { timeout: 20000 }, () => {

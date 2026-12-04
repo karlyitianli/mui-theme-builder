@@ -16,7 +16,7 @@ import { dropdownIconElement } from './dropdown-icon-element';
 import { buttonSettingsToMui } from './component-adapters/button-adapter';
 import { selectSettingsToMui } from './component-adapters/select-adapter';
 import { textFieldSettingsToMui } from './component-adapters/text-field-adapter';
-import { paletteSettingsToMui } from './palette-adapter';
+import { paletteColorMain, paletteSettingsToMui } from './palette-adapter';
 import { typographySettingsToMui } from './typography-adapter';
 import { mergeThemeComponents } from './merge-theme-components';
 import { shadcnComponents, shadcnTypography } from './shadcn-baseline';
@@ -30,7 +30,17 @@ export function projectToThemeOptions(project: ThemeProject): ThemeOptions {
   // own defaults. The stored foundations and component settings still
   // apply through the blocks below.
   const stockMui = project.baseline === 'stock-mui';
-  const buttonComponents = buttonSettingsToMui(project.components?.button);
+  // The schemes' resolved palettes, computed once: the button
+  // adapter derives the contained primary recipe (task 1.7) from
+  // each scheme's resolved primary main, the same values the
+  // colorSchemes block below carries, so the recipe variant in the
+  // options always matches the palette it ships beside.
+  const lightPalette = paletteSettingsToMui('light', project.colorSchemes.light.palette);
+  const darkPalette = paletteSettingsToMui('dark', project.colorSchemes.dark.palette);
+  const buttonComponents = buttonSettingsToMui(project.components?.button, {
+    light: paletteColorMain(lightPalette.primary),
+    dark: paletteColorMain(darkPalette.primary),
+  });
   const textFieldComponents = textFieldSettingsToMui(project.components?.textField);
   const selectComponents = selectSettingsToMui(project.components?.select);
 
@@ -100,12 +110,8 @@ export function projectToThemeOptions(project: ThemeProject): ThemeOptions {
     // dark-system user in dark mode even when the editor selects light.
     cssVariables: { colorSchemeSelector: 'data' },
     colorSchemes: {
-      light: {
-        palette: paletteSettingsToMui('light', project.colorSchemes.light.palette),
-      },
-      dark: {
-        palette: paletteSettingsToMui('dark', project.colorSchemes.dark.palette),
-      },
+      light: { palette: lightPalette },
+      dark: { palette: darkPalette },
     },
     shape: { borderRadius: foundations?.shape?.borderRadius ?? DEFAULT_BORDER_RADIUS },
     ...(foundations?.spacing === undefined ? {} : { spacing: foundations.spacing }),

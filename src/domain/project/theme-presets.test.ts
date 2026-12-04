@@ -7,15 +7,18 @@ import { projectToThemeOptions } from '../../theme/project-to-theme-options';
 import { createDefaultProject } from './create-default-project';
 import { createMuiDefaultProject } from './create-mui-default-project';
 import { migrateThemeProject } from './migrate-theme-project';
-import { STARTUP_PRESET_ID, THEME_PRESETS } from './theme-presets';
+import { isPristineProject, STARTUP_PRESET_ID, THEME_PRESETS } from './theme-presets';
 
 // Karl's preset decisions: the Nov 26, 2026 round renamed the
 // shadcn-styled preset "Black" and added a "Default" preset carrying
 // MUI's actual default theme values; on Dec 3, 2026 Karl made Default
-// the startup preset, reversing the startup-on-Black choice.
+// the startup preset, reversing the startup-on-Black choice; on
+// Dec 4, 2026 his walkthrough video put Default first in the preset
+// menu, ahead of Black.
 describe('theme presets (Nov 26, 2026)', () => {
-  it('registers Black first and Default second, starting on Default', () => {
-    expect(THEME_PRESETS.map((preset) => preset.name)).toEqual(['Black', 'Default']);
+  it('registers Default first and Black second, starting on Default', () => {
+    expect(THEME_PRESETS.map((preset) => preset.name)).toEqual(['Default', 'Black']);
+    expect(THEME_PRESETS.map((preset) => preset.id)).toEqual(['mui-default', 'black']);
     expect(STARTUP_PRESET_ID).toBe('mui-default');
   });
 
@@ -25,13 +28,13 @@ describe('theme presets (Nov 26, 2026)', () => {
     // the dots are identity swatches, not a literal copy that can go
     // stale. (The old Black literals duplicated the secondary in the
     // surface slot; the resolved paper is #ffffff.)
-    expect(THEME_PRESETS[0].dots).toEqual(['#171717', '#f5f5f5', '#ffffff', '#e5e5e5']);
-    expect(THEME_PRESETS[1].dots).toEqual([
+    expect(THEME_PRESETS[0].dots).toEqual([
       '#1976d2',
       '#9c27b0',
       '#fff',
       'rgba(0, 0, 0, 0.12)',
     ]);
+    expect(THEME_PRESETS[1].dots).toEqual(['#171717', '#f5f5f5', '#ffffff', '#e5e5e5']);
   });
 
   it('the Black project stores the Nov 26 density and shadow configuration', () => {
@@ -352,16 +355,24 @@ describe('preset rename and saved projects', () => {
 // (mui/material-ui v9.6.0, shared-theme/customizations/inputs.tsx,
 // the MuiButton contained primary variant; gray scale resolved from
 // themePrimitives.ts in the same folder). Black only: the recipe is
-// project data the Black factory stores and the Default factory omits,
-// so Default's options must contain none of it. (Re-pinned Dec 3, 2026
-// after Karl's baseline flag: the Default preset now builds on the
-// stock-mui path in projectToThemeOptions, and the exclusion still
-// holds there because the recipe is absent from its project data; the
-// adapter emits the variant only when the data is present.) Preview
-// and export both build from
-// projectToThemeOptions, so pinning the options pins both.
-describe('Black contained primary button recipe (task 1.6)', () => {
-  it('Black options carry the recipe as a MuiButton contained primary variant, both schemes', () => {
+// an opt-in marker the Black factory stores and the Default factory
+// omits, so Default's options must contain none of it. (Re-pinned
+// Dec 3, 2026 after Karl's baseline flag: the Default preset now
+// builds on the stock-mui path in projectToThemeOptions, and the
+// exclusion still holds there because the recipe is absent from its
+// project data; the adapter emits the variant only when the marker
+// is present.)
+//
+// Task 1.7 (Dec 4, 2026): the variant's values are derived from the
+// project's per-scheme primaries at theme-build time, not stored.
+// Black's primaries are achromatic (#171717 light, #fafafa dark), so
+// the pins below are the derivation's neutral output: the original
+// recipe's lightnesses with its slate tint (hue 220, saturation 20
+// to 35) replaced by the primaries' own zero saturation. Preview and
+// export both build from projectToThemeOptions, so pinning the
+// options pins both.
+describe('Black contained primary button recipe (tasks 1.6 and 1.7)', () => {
+  it('Black options carry the derived recipe as a MuiButton contained primary variant, both schemes', () => {
     const options = projectToThemeOptions(createDefaultProject());
     const button = options.components?.MuiButton as {
       variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
@@ -370,40 +381,37 @@ describe('Black contained primary button recipe (task 1.6)', () => {
       {
         props: { color: 'primary', variant: 'contained' },
         style: {
-          // Light scheme: white text on the dark gradient (gray 900
-          // base, gray 700 to gray 800 gradient, gray 700 border,
-          // gray 600 top inset, black bottom inset), no drop shadow.
+          // Light scheme: white text on the dark gradient derived
+          // from #171717 (3% base, 25% to 6% gradient, 25% border,
+          // 35% top inset, black bottom inset), no drop shadow.
           color: 'white',
-          backgroundColor: 'hsl(220, 35%, 3%)',
-          backgroundImage:
-            'linear-gradient(to bottom, hsl(220, 20%, 25%), hsl(220, 30%, 6%))',
-          boxShadow:
-            'inset 0 1px 0 hsl(220, 20%, 35%), inset 0 -1px 0 1px hsl(220, 0%, 0%)',
-          border: '1px solid hsl(220, 20%, 25%)',
+          backgroundColor: 'hsl(0, 0%, 3%)',
+          backgroundImage: 'linear-gradient(to bottom, hsl(0, 0%, 25%), hsl(0, 0%, 6%))',
+          boxShadow: 'inset 0 1px 0 hsl(0, 0%, 35%), inset 0 -1px 0 1px hsl(0, 0%, 0%)',
+          border: '1px solid hsl(0, 0%, 25%)',
           '&:hover': {
-            backgroundColor: 'hsl(220, 20%, 25%)',
+            backgroundColor: 'hsl(0, 0%, 25%)',
             backgroundImage: 'none',
             boxShadow: 'none',
           },
-          '&:active': { backgroundColor: 'hsl(220, 30%, 6%)' },
+          '&:active': { backgroundColor: 'hsl(0, 0%, 6%)' },
           // Dark scheme, under the selector key applyStyles('dark')
           // produces for this builder's colorSchemeSelector: the
-          // mirror flip, dark text on the light gradient (gray 50
-          // base, gray 100 to gray 50 gradient, gray 50 border, the
-          // source's literal hsl(220, 30%, 80%) bottom inset).
+          // mirror flip, dark text on the light gradient derived
+          // from #fafafa (97% base, 94% to 97% gradient, 97% border,
+          // 80% bottom inset).
           '*:where([data-dark]) &': {
             color: 'black',
-            backgroundColor: 'hsl(220, 35%, 97%)',
-            backgroundImage:
-              'linear-gradient(to bottom, hsl(220, 30%, 94%), hsl(220, 35%, 97%))',
-            boxShadow: 'inset 0 -1px 0 hsl(220, 30%, 80%)',
-            border: '1px solid hsl(220, 35%, 97%)',
+            backgroundColor: 'hsl(0, 0%, 97%)',
+            backgroundImage: 'linear-gradient(to bottom, hsl(0, 0%, 94%), hsl(0, 0%, 97%))',
+            boxShadow: 'inset 0 -1px 0 hsl(0, 0%, 80%)',
+            border: '1px solid hsl(0, 0%, 97%)',
             '&:hover': {
-              backgroundColor: 'hsl(220, 20%, 80%)',
+              backgroundColor: 'hsl(0, 0%, 80%)',
               backgroundImage: 'none',
               boxShadow: 'none',
             },
-            '&:active': { backgroundColor: 'hsl(220, 20%, 65%)' },
+            '&:active': { backgroundColor: 'hsl(0, 0%, 65%)' },
           },
         },
       },
@@ -417,12 +425,42 @@ describe('Black contained primary button recipe (task 1.6)', () => {
     expect(JSON.stringify(options.components)).not.toContain('hsl(220');
   });
 
-  it('the Black export carries the recipe and the Default export does not', () => {
+  it('the Black export carries the derived recipe and the Default export does not', () => {
     const blackExport = emitThemeTsx(createDefaultProject());
-    expect(blackExport).toContain("backgroundColor: 'hsl(220, 35%, 3%)'");
-    expect(blackExport).toContain("backgroundColor: 'hsl(220, 35%, 97%)'");
+    expect(blackExport).toContain("backgroundColor: 'hsl(0, 0%, 3%)'");
+    expect(blackExport).toContain("backgroundColor: 'hsl(0, 0%, 97%)'");
     expect(blackExport).toContain("'*:where([data-dark]) &'");
     expect(emitThemeTsx(createMuiDefaultProject())).not.toContain('hsl(220');
+  });
+
+  it("editing Black's primary restyles the button in the options and the export, with no other edit (task 1.7)", () => {
+    // Karl's Dec 4, 2026 video complaint: set primary to red and the
+    // button stayed dark grey. The stored project below differs
+    // from the Black factory only in the light primary.
+    const black = createDefaultProject();
+    const redPrimary = {
+      ...black,
+      colorSchemes: {
+        ...black.colorSchemes,
+        light: {
+          palette: { ...black.colorSchemes.light.palette, primary: { main: '#ff0000' } },
+        },
+      },
+    };
+    const options = projectToThemeOptions(redPrimary);
+    const button = options.components?.MuiButton as {
+      variants?: Array<{ props: unknown; style: Record<string, unknown> }>;
+    };
+    const style = button.variants?.[0]?.style;
+    expect(style?.backgroundColor).toBe('hsl(0, 100%, 44%)');
+    expect(style?.backgroundImage).toBe(
+      'linear-gradient(to bottom, hsl(0, 57%, 66%), hsl(0, 86%, 47%))',
+    );
+    // The dark scheme still derives from its own (unedited) primary.
+    expect(style?.['*:where([data-dark]) &']).toMatchObject({
+      backgroundColor: 'hsl(0, 0%, 97%)',
+    });
+    expect(emitThemeTsx(redPrimary)).toContain("backgroundColor: 'hsl(0, 100%, 44%)'");
   });
 });
 // The Default preset resolves to plain createTheme: Karl's Dec 3, 2026
@@ -444,5 +482,68 @@ describe('the Default preset resolves to stock MUI', () => {
     expect(runtime.typography.button.fontWeight).toBe(oracle.typography.button.fontWeight);
     expect(runtime.typography.button.letterSpacing).toBe(oracle.typography.button.letterSpacing);
     expect(runtime.shape.borderRadius).toBe(oracle.shape.borderRadius);
+  });
+});
+
+// The pristine check behind the top bar Reset's disabled state (Batch
+// A of Karl's Dec 4, 2026 video): a project counts as pristine exactly
+// when it still matches the active preset's factory defaults.
+describe('isPristineProject (Dec 4, 2026)', () => {
+  it('a fresh factory project is pristine for its own preset, and only that one', () => {
+    expect(isPristineProject(createDefaultProject(), 'black')).toBe(true);
+    expect(isPristineProject(createMuiDefaultProject(), 'mui-default')).toBe(true);
+    expect(isPristineProject(createDefaultProject(), 'mui-default')).toBe(false);
+    expect(isPristineProject(createMuiDefaultProject(), 'black')).toBe(false);
+  });
+
+  it('the metadata timestamps never break pristineness', () => {
+    // Two factory instances are stamped at different moments, and every
+    // commit bumps updatedAt; neither fact is theme content.
+    const project = createMuiDefaultProject(new Date('2026-01-01T00:00:00.000Z'));
+    const bumped = {
+      ...project,
+      metadata: { ...project.metadata, updatedAt: '2026-12-04T00:00:00.000Z' },
+    };
+    expect(isPristineProject(bumped, 'mui-default')).toBe(true);
+  });
+
+  it('any stored edit breaks pristineness, in either scheme or any token group', () => {
+    const black = createDefaultProject();
+    const blackEdited = {
+      ...black,
+      foundations: { ...black.foundations, spacing: 12 },
+    };
+    expect(isPristineProject(blackEdited, 'black')).toBe(false);
+
+    const muiDefault = createMuiDefaultProject();
+    const darkEdited = {
+      ...muiDefault,
+      colorSchemes: {
+        ...muiDefault.colorSchemes,
+        dark: {
+          palette: {
+            ...muiDefault.colorSchemes.dark.palette,
+            primary: { main: '#ff0000', light: '#e3f2fd', dark: '#42a5f5', contrastText: '#fff' },
+          },
+        },
+      },
+    };
+    expect(isPristineProject(darkEdited, 'mui-default')).toBe(false);
+  });
+
+  it("Black's button recipe is part of the comparison", () => {
+    const black = createDefaultProject();
+    expect(black.components?.button?.containedPrimaryRecipe).toBeDefined();
+    const recipeDropped = { ...black, components: {} };
+    expect(isPristineProject(recipeDropped, 'black')).toBe(false);
+  });
+
+  it('a renamed project is not pristine: the name is factory content too', () => {
+    const project = createMuiDefaultProject();
+    const renamed = {
+      ...project,
+      metadata: { ...project.metadata, name: 'My theme' },
+    };
+    expect(isPristineProject(renamed, 'mui-default')).toBe(false);
   });
 });

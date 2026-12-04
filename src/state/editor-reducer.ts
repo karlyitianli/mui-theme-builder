@@ -402,12 +402,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         resetSection(state.project, state.activeSection, state.activeMode),
       );
     case 'reset-project':
-      // Reset returns to the startup preset's project (Default), the
-      // same project a fresh session opens with.
-      return {
-        ...commitProject(state, findThemePreset(STARTUP_PRESET_ID).createProject()),
-        activePreset: STARTUP_PRESET_ID,
-      };
+      // Reset restores the active preset's factory defaults in place
+      // (Karl's Dec 4, 2026 video): the active preset does not change,
+      // so resetting on Black restores Black rather than jumping to
+      // the startup preset. One commit, so a reset is a single
+      // undoable history step, like a preset switch.
+      return commitProject(state, findThemePreset(state.activePreset).createProject());
     case 'load-preset': {
       const preset = findThemePreset(action.preset);
       return {
