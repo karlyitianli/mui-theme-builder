@@ -11,7 +11,7 @@ import { ComponentStepperRow, SectionLabel, StepperRow } from './primitives';
 import { shellBorderForMode } from './shell-border';
 
 // Typography tab panel, from Figma frame 294:152: font family dropdown,
-// base font size stepper, then a specimen row for each of the 13
+// base font size field, then a specimen row for each of the 13
 // variants (name, sample text at the variant's size, and a
 // "size · weight · line height" meta line), with an editor for the
 // selected variant (size, weight, text transform, line height, letter
@@ -57,10 +57,6 @@ function formatPx(value: CssLengthValue): string {
 
 function formatLineHeight(value: number | string): string {
   return typeof value === 'number' ? value.toFixed(2) : value;
-}
-
-function asNumber(value: CssLengthValue | number | string | undefined, fallback: number): number {
-  return typeof value === 'number' ? value : fallback;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -148,10 +144,13 @@ function VariantRow({
 }
 
 // Editor for the selected variant, with the old inspector's ranges:
-// font size 8-128 step 0.5, line height 0.8-3 step 0.05, letter
-// spacing -2 to 10 step 0.1, weight one of 300-700. The values it
-// shows and steps from are the variant's resolved values, so the
-// first step from an unset variant pins the value the theme already
+// font size 8-128, line height 0.8-3, letter spacing -2 to 10, weight
+// one of 300-700. The numeric fields are typed inputs (the stepper
+// buttons were removed Dec 5, 2026); their commits clamp to those
+// ranges, and line height and letter spacing round to two decimals,
+// the precision the steppers' 0.05 and 0.1 steps produced. The values
+// it shows and edits from are the variant's resolved values, so the
+// first edit from an unset variant pins the value the theme already
 // applies (the pattern the Color panel's auto rows use).
 function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }) {
   const dispatch = useEditorDispatch();
@@ -163,18 +162,14 @@ function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }
     textTransform?: TextTransform;
   }) => dispatch({ type: 'set-typography-variant', variant: row.variant, patch: partial });
 
-  const fontSize = asNumber(row.fontSize, 16);
-  const lineHeight = asNumber(row.lineHeight, 1.5);
-  const letterSpacing = asNumber(row.letterSpacing, 0);
-
   return (
     <Stack spacing={1.5} sx={{ border: shellBorderForMode(mode), borderRadius: '6px', p: 1.5 }}>
       <SectionLabel>{`${row.variant} settings`}</SectionLabel>
       <ComponentStepperRow
+        kind="decimal"
         label="Font size"
         mode={mode}
-        onDecrement={() => patch({ fontSize: clamp(fontSize - 0.5, 8, 128) })}
-        onIncrement={() => patch({ fontSize: clamp(fontSize + 0.5, 8, 128) })}
+        onCommit={(value) => patch({ fontSize: clamp(value, 8, 128) })}
         value={formatPx(row.fontSize)}
       />
       <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
@@ -225,17 +220,17 @@ function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }
         </Box>
       </Box>
       <ComponentStepperRow
+        kind="decimal"
         label="Line height"
         mode={mode}
-        onDecrement={() => patch({ lineHeight: round2(clamp(lineHeight - 0.05, 0.8, 3)) })}
-        onIncrement={() => patch({ lineHeight: round2(clamp(lineHeight + 0.05, 0.8, 3)) })}
+        onCommit={(value) => patch({ lineHeight: round2(clamp(value, 0.8, 3)) })}
         value={formatLineHeight(row.lineHeight)}
       />
       <ComponentStepperRow
+        kind="decimal"
         label="Letter spacing"
         mode={mode}
-        onDecrement={() => patch({ letterSpacing: round2(clamp(letterSpacing - 0.1, -2, 10)) })}
-        onIncrement={() => patch({ letterSpacing: round2(clamp(letterSpacing + 0.1, -2, 10)) })}
+        onCommit={(value) => patch({ letterSpacing: round2(clamp(value, -2, 10)) })}
         value={formatPx(row.letterSpacing)}
       />
     </Stack>
@@ -323,13 +318,11 @@ export function TypographyPanel() {
         </Select>
       </Stack>
       <StepperRow
+        kind="integer"
         label="Base font size"
         mode={activeMode}
-        onDecrement={() =>
-          dispatch({ type: 'set-base-font-size', value: clamp(baseFontSize - 1, 10, 24) })
-        }
-        onIncrement={() =>
-          dispatch({ type: 'set-base-font-size', value: clamp(baseFontSize + 1, 10, 24) })
+        onCommit={(value) =>
+          dispatch({ type: 'set-base-font-size', value: clamp(value, 10, 24) })
         }
         value={`${baseFontSize} px`}
       />

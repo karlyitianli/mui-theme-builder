@@ -5,7 +5,7 @@ import { useEditorDispatch, useEditorState } from '../../state/editor-hooks';
 import { PresetPills, SectionLabel, StepperRow } from './primitives';
 
 // Spacing tab panel, from Figma frame 294:298: density presets, the base
-// spacing unit stepper, and the spacing scale derived from the base unit
+// spacing unit field, and the spacing scale derived from the base unit
 // (multiplier, a bar as wide as the computed value, and the px label).
 //
 // The base unit comes from the existing editor state
@@ -13,8 +13,9 @@ import { PresetPills, SectionLabel, StepperRow } from './primitives';
 // 4px. That fallback is the legacy meaning of an unset spacing: projects
 // saved before spacing was stored display and export at 4px. Stored
 // projects carry their base explicitly; the Black preset's project
-// stores 8px. Phase 5 wired the stepper to set-spacing with the old
-// inspector's 1-16 range.
+// stores 8px. Phase 5 wired the field to set-spacing with the old
+// inspector's 1-16 range; it is a typed numeric input since Dec 5,
+// 2026 (the stepper buttons were removed), clamped by the setter.
 //
 // The project model has no density concept, so the density presets are
 // implemented as base-unit presets: Compact, Comfortable, and Spacious
@@ -71,10 +72,10 @@ export function SpacingPanel() {
         options={densityPresets}
       />
       <StepperRow
+        kind="integer"
         label="Base spacing unit"
         mode={activeMode}
-        onDecrement={() => setBaseUnit(baseUnit - 1)}
-        onIncrement={() => setBaseUnit(baseUnit + 1)}
+        onCommit={setBaseUnit}
         value={`${baseUnit} px`}
       />
       <Divider />

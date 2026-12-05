@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createTheme, ThemeProvider } from '@mui/material';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Stepper } from './primitives';
 
@@ -14,7 +14,7 @@ import { Stepper } from './primitives';
 function renderStepper(mode: 'light' | 'dark') {
   return render(
     <ThemeProvider theme={createTheme()}>
-      <Stepper mode={mode} value="14 px" />
+      <Stepper label="Base font size" mode={mode} onCommit={() => undefined} value="14 px" />
     </ThemeProvider>,
   );
 }
@@ -36,15 +36,21 @@ function rulesFor(element: Element): string {
     .join('\n');
 }
 
+// The bordered box around the field: input -> InputBase root -> box.
+function stepperBox(): Element {
+  const input = screen.getByDisplayValue('14 px');
+  const root = input.parentElement?.parentElement;
+  if (!root) throw new Error('stepper box not found');
+  return root;
+}
+
 describe('Stepper (shell border)', () => {
   afterEach(() => cleanup());
 
   it('renders the dark shell border in dark mode, not the old #e5e5e5', () => {
     renderStepper('dark');
 
-    const root = screen.getByText('14 px').parentElement;
-    expect(root).not.toBeNull();
-    const rules = rulesFor(root as Element);
+    const rules = rulesFor(stepperBox());
     expect(rules).toMatch(/border:1px solid rgba\(255,\s*255,\s*255,\s*0\.16\)/);
     expect(rules).not.toContain('#e5e5e5');
   });
@@ -52,8 +58,99 @@ describe('Stepper (shell border)', () => {
   it('renders the light shell border in light mode', () => {
     renderStepper('light');
 
-    const root = screen.getByText('14 px').parentElement;
-    expect(root).not.toBeNull();
-    expect(rulesFor(root as Element)).toMatch(/border:1px solid rgba\(0,\s*0,\s*0,\s*0\.1\)/);
+    expect(rulesFor(stepperBox())).toMatch(/border:1px solid rgba\(0,\s*0,\s*0,\s*0\.1\)/);
+  });
+});
+
+// Dec 5, 2026: Karl removed the stepper's plus/minus buttons for a
+// typed numeric input. The field follows the Other tab's numeric
+// discipline: parse on blur or Enter, revert an entry that does not
+// parse, revert on Escape, and let the panel clamp. Integer fields
+// round; decimal fields commit as typed.
+describe('Stepper (numeric input)', () => {
+  afterEach(() => cleanup());
+
+  function renderField(kind: 'decimal' | 'integer', value = '14 px') {
+    const onCommit = vi.fn();
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <Stepper kind={kind} label="Base font size" mode="light" onCommit={onCommit} value={value} />
+      </ThemeProvider>,
+    );
+    return { input: screen.getByLabelText('Base font size') as HTMLInputElement, onCommit };
+  }
+
+  it('renders an input and no plus or minus buttons', () => {
+    const { input } = renderField('integer');
+    expect(input).toBeInTheDocument();
+    expect(screen.queryByLabelText('Increase Base font size')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Decrease Base font size')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('commits a typed value on blur', () => {
+    const { input, onCommit } = renderField('integer');
+    fireEvent.change(input, { target: { value: '20' } });
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith(20);
+  });
+
+  it('commits a typed value on Enter', () => {
+    const { input, onCommit } = renderField('integer');
+    fireEvent.change(input, { target: { value: '20' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith(20);
+  });
+
+  it('accepts an entry that keeps the px suffix', () => {
+    const { input, onCommit } = renderField('integer');
+    fireEvent.change(input, { target: { value: '20px' } });
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledWith(20);
+  });
+
+  it('rejects non-numeric text and reverts to the stored value', () => {
+    const { input, onCommit } = renderField('integer');
+    fireEvent.change(input, { target: { value: 'abc' } });
+    fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(input.value).toBe('14 px');
+  });
+
+  it('rejects an empty entry and reverts', () => {
+    const { input, onCommit } = renderField('integer');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(input.value).toBe('14 px');
+  });
+
+  it('rounds integer fields and commits decimal fields as typed', () => {
+    const integer = renderField('integer');
+    fireEvent.change(integer.input, { target: { value: '14.6' } });
+    fireEvent.blur(integer.input);
+    expect(integer.onCommit).toHaveBeenCalledWith(15);
+    cleanup();
+
+    const decimal = renderField('decimal', '1.50');
+    fireEvent.change(decimal.input, { target: { value: '1.25' } });
+    fireEvent.blur(decimal.input);
+    expect(decimal.onCommit).toHaveBeenCalledWith(1.25);
+    cleanup();
+
+    const negative = renderField('decimal', '0px');
+    fireEvent.change(negative.input, { target: { value: '-0.5' } });
+    fireEvent.blur(negative.input);
+    expect(negative.onCommit).toHaveBeenCalledWith(-0.5);
+  });
+
+  it('Escape reverts without committing', () => {
+    const { input, onCommit } = renderField('integer');
+    fireEvent.change(input, { target: { value: '99' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(input.value).toBe('14 px');
   });
 });

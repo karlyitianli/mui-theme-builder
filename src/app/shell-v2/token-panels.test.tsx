@@ -40,7 +40,9 @@ describe('TokenPanel tabs (Phase 2)', () => {
     fireEvent.click(screen.getByText('Typography'));
     expect(screen.getByText('Type specimens')).toBeInTheDocument();
     expect(screen.getByText('Inter')).toBeInTheDocument();
-    expect(screen.getByText('14 px')).toBeInTheDocument();
+    // The base font size is a numeric input since Dec 5, 2026, so its
+    // value is the field's value, not text.
+    expect((screen.getByLabelText('Base font size') as HTMLInputElement).value).toBe('14 px');
     // The fixture stores no variants, so the h1 specimen shows the
     // resolved applied values (task 4.1, finding T1), not the Figma
     // frame's 32px / 700 / 1.20 specimen scale.
@@ -59,8 +61,9 @@ describe('TokenPanel tabs (Phase 2)', () => {
     renderPanel();
     fireEvent.click(screen.getByText('Radius'));
     expect(screen.getByText('Global border radius')).toBeInTheDocument();
-    expect(screen.getAllByText('8px').length).toBeGreaterThan(0);
-    expect(screen.getByText('12px')).toBeInTheDocument();
+    // The radius values are numeric input values since Dec 5, 2026.
+    expect(screen.getAllByDisplayValue('8px').length).toBeGreaterThan(0);
+    expect(screen.getByDisplayValue('12px')).toBeInTheDocument();
   });
 
   it('shows the Shadows panel on its tab', () => {

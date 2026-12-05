@@ -10,13 +10,14 @@ import {
 } from './primitives';
 
 // Shadows tab panel, from Figma frame 294:590: preset pills (None,
-// Subtle, Medium, Strong), the global elevation stepper, and
-// per-component override steppers for Button, Card, Input, and Menu.
+// Subtle, Medium, Strong), the global elevation field, and
+// per-component override fields for Button, Card, Input, and Menu.
 //
 // Phase 5 gave shadows a project-model home (foundations.shadows:
 // global, button, card, input elevations) and wired the panel: the
-// steppers dispatch set-shadow-elevation clamped to MUI's 0-24
-// elevation range, and a preset dispatches one set-shadows action with
+// fields commit through set-shadow-elevation clamped to MUI's 0-24
+// elevation range (typed numeric inputs since Dec 5, 2026, when the
+// stepper buttons were removed), and a preset dispatches one set-shadows action with
 // the preset's full elevation set, so a preset is a single undo step.
 // Nov 26, 2026 added the menu elevation to the model and redefined the
 // presets around Karl's configuration: "None" now means no global
@@ -66,40 +67,40 @@ export function ShadowsPanel() {
         options={shadowPresets}
       />
       <StepperRow
+        kind="integer"
         label="Global elevation"
         mode={activeMode}
-        onDecrement={() => setElevation('global', shadows.global - 1)}
-        onIncrement={() => setElevation('global', shadows.global + 1)}
+        onCommit={(value) => setElevation('global', value)}
         value={String(shadows.global)}
       />
       <Divider />
       <SectionLabel>Overrides</SectionLabel>
       <ComponentStepperRow
+        kind="integer"
         label="Button"
         mode={activeMode}
-        onDecrement={() => setElevation('button', shadows.button - 1)}
-        onIncrement={() => setElevation('button', shadows.button + 1)}
+        onCommit={(value) => setElevation('button', value)}
         value={String(shadows.button)}
       />
       <ComponentStepperRow
+        kind="integer"
         label="Card"
         mode={activeMode}
-        onDecrement={() => setElevation('card', shadows.card - 1)}
-        onIncrement={() => setElevation('card', shadows.card + 1)}
+        onCommit={(value) => setElevation('card', value)}
         value={String(shadows.card)}
       />
       <ComponentStepperRow
+        kind="integer"
         label="Input"
         mode={activeMode}
-        onDecrement={() => setElevation('input', shadows.input - 1)}
-        onIncrement={() => setElevation('input', shadows.input + 1)}
+        onCommit={(value) => setElevation('input', value)}
         value={String(shadows.input)}
       />
       <ComponentStepperRow
+        kind="integer"
         label="Menu"
         mode={activeMode}
-        onDecrement={() => setElevation('menu', shadows.menu - 1)}
-        onIncrement={() => setElevation('menu', shadows.menu + 1)}
+        onCommit={(value) => setElevation('menu', value)}
         value={String(shadows.menu)}
       />
     </Stack>

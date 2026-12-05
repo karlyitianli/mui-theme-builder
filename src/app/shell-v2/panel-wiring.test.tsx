@@ -56,6 +56,20 @@ function probeMode(): string {
   return parsed.activeMode;
 }
 
+// The panel steppers are typed numeric fields since Dec 5, 2026 (the
+// plus/minus buttons were removed): typing a value and blurring
+// commits it through the field's action, and the field then shows the
+// stored value in the panel's own formatting.
+function editStepper(label: string, nextValue: string) {
+  const input = screen.getByLabelText(label);
+  fireEvent.change(input, { target: { value: nextValue } });
+  fireEvent.blur(input);
+}
+
+function stepperValue(label: string): string {
+  return (screen.getByLabelText(label) as HTMLInputElement).value;
+}
+
 // Clicking a row's value field opens its color picker; the picker's
 // HEX field carries the `${label} hex value` label, and blurring it
 // commits. Since task 3.7 the row's field is a real input located by
@@ -163,9 +177,9 @@ describe('TokenPanel wiring (Phase 5)', () => {
   it('a Typography base size edit updates the project', () => {
     renderPanel();
     fireEvent.click(screen.getByText('Typography'));
-    fireEvent.click(screen.getByLabelText('Increase Base font size'));
+    editStepper('Base font size', '15');
     expect(probeProject().foundations?.typography?.fontSize).toBe(15);
-    expect(screen.getByText('15 px')).toBeInTheDocument();
+    expect(stepperValue('Base font size')).toBe('15 px');
   });
 
   it('a Typography variant edit updates the variant in the project', () => {
@@ -173,13 +187,14 @@ describe('TokenPanel wiring (Phase 5)', () => {
     fireEvent.click(screen.getByText('Typography'));
     fireEvent.click(screen.getByText('Heading 1'));
     expect(screen.getByText('h1 settings')).toBeInTheDocument();
-    // The editor steps from the resolved value the theme applies
-    // (task 4.1, finding T1): h1 resolves to 96px, so one step stores
-    // 96.5. Before the audit fix the panel stepped from the Figma
-    // frame's 32px fallback and stored 32.5.
-    fireEvent.click(screen.getByLabelText('Increase Font size'));
+    // The editor edits from the resolved value the theme applies
+    // (task 4.1, finding T1): h1 resolves to 96px, so typing 96.5
+    // stores the value one old stepper step above it. Before the
+    // audit fix the panel stepped from the Figma frame's 32px
+    // fallback and stored 32.5.
+    editStepper('Font size', '96.5');
     expect(probeProject().foundations?.typography?.variants?.h1?.fontSize).toBe(96.5);
-    fireEvent.click(screen.getByLabelText('Increase Letter spacing'));
+    editStepper('Letter spacing', '0.1');
     expect(probeProject().foundations?.typography?.variants?.h1?.letterSpacing).toBe(0.1);
     fireEvent.mouseDown(screen.getByLabelText('Font weight'));
     fireEvent.click(screen.getByRole('option', { name: '600' }));
@@ -268,7 +283,7 @@ describe('TokenPanel wiring (Phase 5)', () => {
     // 96 px. (Before Nov 26, 2026 the default project stored no spacing
     // and this showed the 4px fallback.)
     expect(screen.getByText('96 px')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Increase Base spacing unit'));
+    editStepper('Base spacing unit', '9');
     expect(probeProject().foundations?.spacing).toBe(9);
     expect(screen.getByText('108 px')).toBeInTheDocument();
   });
@@ -287,13 +302,13 @@ describe('TokenPanel wiring (Phase 5)', () => {
     renderPanel();
     fireEvent.click(screen.getByText('Radius'));
     // The Black project stores Rounded's 8px global radius (Karl's
-    // Nov 26, 2026 radius decision, task 5.3), so the steppers start
+    // Nov 26, 2026 radius decision, task 5.3), so the fields start
     // from 8, not the 6px an unset project used to fall back to.
-    fireEvent.click(screen.getByLabelText('Increase Global border radius'));
+    editStepper('Global border radius', '9');
     expect(probeProject().foundations?.shape?.borderRadius).toBe(9);
-    fireEvent.click(screen.getByLabelText('Increase Button'));
+    editStepper('Button', '10');
     expect(probeProject().components?.button?.style?.border?.radius).toBe(10);
-    fireEvent.click(screen.getByLabelText('Increase Input'));
+    editStepper('Input', '10');
     expect(probeProject().components?.textField?.style?.border?.radius).toBe(10);
   });
 
@@ -313,7 +328,7 @@ describe('TokenPanel wiring (Phase 5)', () => {
     expect(probeProject().foundations?.shape?.borderRadius).toBe(8);
     fireEvent.click(screen.getByText('Full'));
     expect(probeProject().foundations?.shape?.borderRadius).toBe(99);
-    expect(screen.getAllByText('99px').length).toBeGreaterThan(0);
+    expect(screen.getAllByDisplayValue('99px').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByText('Sharp'));
     expect(probeProject().foundations?.shape?.borderRadius).toBe(0);
     fireEvent.click(screen.getByText('Rounded'));
@@ -323,9 +338,9 @@ describe('TokenPanel wiring (Phase 5)', () => {
   it('a Card radius edit updates the project shape', () => {
     renderPanel();
     fireEvent.click(screen.getByText('Radius'));
-    fireEvent.click(screen.getByLabelText('Increase Card'));
+    editStepper('Card', '13');
     expect(probeProject().foundations?.shape?.cardBorderRadius).toBe(13);
-    expect(screen.getByText('13px')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('13px')).toBeInTheDocument();
   });
 
   it('a Shadows preset applies its elevations in one edit', () => {
@@ -339,8 +354,39 @@ describe('TokenPanel wiring (Phase 5)', () => {
       input: 2,
       menu: 12,
     });
-    fireEvent.click(screen.getByLabelText('Increase Global elevation'));
+    editStepper('Global elevation', '5');
     expect(probeProject().foundations?.shadows?.global).toBe(5);
+  });
+
+  it('numeric fields clamp typed entries to the field range', () => {
+    renderPanel();
+    fireEvent.click(screen.getByText('Radius'));
+    editStepper('Global border radius', '150');
+    expect(probeProject().foundations?.shape?.borderRadius).toBe(99);
+    expect(stepperValue('Global border radius')).toBe('99px');
+    cleanup();
+    renderPanel();
+    fireEvent.click(screen.getByText('Shadows'));
+    editStepper('Global elevation', '30');
+    expect(probeProject().foundations?.shadows?.global).toBe(24);
+  });
+
+  it('a non-numeric numeric-field entry reverts without touching the project', () => {
+    renderPanel();
+    fireEvent.click(screen.getByText('Radius'));
+    editStepper('Global border radius', 'abc');
+    expect(probeProject().foundations?.shape?.borderRadius).toBe(8);
+    expect(stepperValue('Global border radius')).toBe('8px');
+  });
+
+  it('Typography decimal fields take decimals and negative entries', () => {
+    renderPanel();
+    fireEvent.click(screen.getByText('Typography'));
+    fireEvent.click(screen.getByText('Heading 1'));
+    editStepper('Line height', '1.25');
+    expect(probeProject().foundations?.typography?.variants?.h1?.lineHeight).toBe(1.25);
+    editStepper('Letter spacing', '-0.5');
+    expect(probeProject().foundations?.typography?.variants?.h1?.letterSpacing).toBe(-0.5);
   });
 });
 

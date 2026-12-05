@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { Box, InputBase, Typography } from '@mui/material';
 
@@ -82,11 +82,13 @@ export function SearchBox({ mode, onChange, value }: SearchBoxProps) {
 // Shared pieces for the Phase 2 token panels, matching the v2 frames for
 // the Typography, Spacing, Radius, and Shadows tabs (nodes 294:152,
 // 294:298, 294:444, 294:590): 12px semibold secondary section labels, the
-// 98x30 minus/value/plus stepper with a 1px shell border (shell-border.ts)
-// and 6px radius, and the 28px preset pills (paper background with the
-// shell border when inactive, #171717 with white text when active). Like
-// SearchBox above, these take the mode as a prop so their borders follow
-// the scheme-aware shared border instead of a fixed light-mode gray.
+// 98x30 numeric value field with a 1px shell border (shell-border.ts)
+// and 6px radius (a minus/value/plus stepper until Dec 5, 2026, when
+// Karl had the buttons removed for a typed input), and the 28px preset
+// pills (paper background with the shell border when inactive, #171717
+// with white text when active). Like SearchBox above, these take the
+// mode as a prop so their borders follow the scheme-aware shared border
+// instead of a fixed light-mode gray.
 
 export function SectionLabel({ children }: { children: string }) {
   return (
@@ -101,31 +103,69 @@ export function SectionLabel({ children }: { children: string }) {
 
 interface StepperProps {
   mode: PreviewMode;
+  // The field's current display text, exactly as the panel formats it
+  // ("8px", "8 px", "1.50"): the input shows it verbatim and an
+  // invalid entry reverts to it.
   value: string;
-  // When both handlers are given, the minus and plus signs become real
-  // buttons (Phase 5 wiring); without them the stepper is display only,
-  // exactly as the Phase 2 panels rendered it.
-  onDecrement?: () => void;
-  onIncrement?: () => void;
+  // The field's name, carried onto the input as its aria-label.
   label?: string;
+  // 'integer' rounds the parsed entry before it commits (radius,
+  // elevation, spacing, and base font size are whole-number fields);
+  // 'decimal' commits it as typed (font size, line height, letter
+  // spacing). Defaults to 'decimal'.
+  kind?: 'decimal' | 'integer';
+  // When given, the value is an editable numeric text field that
+  // commits the parsed number through this callback (the panel clamps
+  // it to the field's range); without it the value renders as static
+  // text, exactly as the Phase 2 panels rendered it.
+  onCommit?: (value: number) => void;
 }
 
-export function Stepper({ label, mode, onDecrement, onIncrement, value }: StepperProps) {
-  const editable = onDecrement !== undefined && onIncrement !== undefined;
-  const signSx = {
-    alignItems: 'center',
-    bgcolor: 'transparent',
-    border: 0,
-    color: 'text.secondary',
-    display: 'flex',
-    fontFamily: 'inherit',
-    fontSize: 14,
-    height: '100%',
-    justifyContent: 'center',
-    lineHeight: '20px',
-    p: 0,
-    width: 28,
-  } as const;
+// A typed entry is a number with the field's own px suffix allowed
+// ("8", "8px", "8 px", "-0.5"): the panels display values with the
+// suffix, so an entry that keeps it still parses. Anything else
+// (letters, a second dot, a bare sign, an empty field) does not parse
+// and never commits.
+const entryPattern = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(?:px)?$/i;
+
+function parseEntry(text: string): number | null {
+  const match = entryPattern.exec(text.trim());
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function Stepper({ kind = 'decimal', label, mode, onCommit, value }: StepperProps) {
+  // The draft is the text being typed; null means the field shows the
+  // stored display value. Committing follows the Other tab's numeric
+  // fields (task 3.5): parse on blur or Enter, ignore an entry that
+  // does not parse so the field reverts, and revert on Escape without
+  // committing. Enter commits directly (the color fields' pattern,
+  // task 3.7) rather than relying on the blur it triggers, and the
+  // committed-text ref keeps that blur from committing a second time.
+  // Karl removed the stepper's plus/minus buttons on Dec 5, 2026 in
+  // favour of this typed input.
+  const [draft, setDraft] = useState<string | null>(null);
+  const committedTextRef = useRef<string | null>(null);
+  const cancelledRef = useRef(false);
+
+  const tryCommit = (text: string | null) => {
+    if (text === null || committedTextRef.current === text) return;
+    const parsed = parseEntry(text);
+    if (parsed === null) return;
+    committedTextRef.current = text;
+    onCommit?.(kind === 'integer' ? Math.round(parsed) : parsed);
+  };
+
+  const handleBlur = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      setDraft(null);
+      return;
+    }
+    tryCommit(draft);
+    setDraft(null);
+  };
 
   return (
     <Box
@@ -141,51 +181,45 @@ export function Stepper({ label, mode, onDecrement, onIncrement, value }: Steppe
         width: 98,
       }}
     >
-      {editable ? (
-        <Box
-          aria-label={`Decrease ${label ?? 'value'}`}
-          component="button"
-          onClick={onDecrement}
-          sx={{ ...signSx, cursor: 'pointer' }}
-          type="button"
-        >
-          {'\u2212'}
-        </Box>
+      {onCommit ? (
+        <InputBase
+          inputProps={{ 'aria-label': label ?? 'Value' }}
+          onBlur={handleBlur}
+          onChange={(event) => setDraft(event.target.value)}
+          onFocus={() => {
+            committedTextRef.current = null;
+            setDraft((current) => current ?? value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              tryCommit(draft);
+              event.currentTarget.blur();
+            } else if (event.key === 'Escape') {
+              cancelledRef.current = true;
+              setDraft(null);
+              event.currentTarget.blur();
+            }
+          }}
+          sx={{
+            flex: 1,
+            fontSize: 13,
+            fontWeight: 500,
+            lineHeight: '20px',
+            '& input': { p: 0, textAlign: 'center' },
+          }}
+          value={draft ?? value}
+        />
       ) : (
         <Typography
-          color="text.secondary"
-          sx={{ fontSize: 14, lineHeight: '20px', textAlign: 'center', width: 28 }}
+          sx={{
+            flex: 1,
+            fontSize: 13,
+            fontWeight: 500,
+            lineHeight: '20px',
+            textAlign: 'center',
+          }}
         >
-          {'\u2212'}
-        </Typography>
-      )}
-      <Typography
-        sx={{
-          fontSize: 13,
-          fontWeight: 500,
-          lineHeight: '20px',
-          textAlign: 'center',
-          width: 40,
-        }}
-      >
-        {value}
-      </Typography>
-      {editable ? (
-        <Box
-          aria-label={`Increase ${label ?? 'value'}`}
-          component="button"
-          onClick={onIncrement}
-          sx={{ ...signSx, cursor: 'pointer' }}
-          type="button"
-        >
-          +
-        </Box>
-      ) : (
-        <Typography
-          color="text.secondary"
-          sx={{ fontSize: 14, lineHeight: '20px', textAlign: 'center', width: 28 }}
-        >
-          +
+          {value}
         </Typography>
       )}
     </Box>
@@ -193,27 +227,21 @@ export function Stepper({ label, mode, onDecrement, onIncrement, value }: Steppe
 }
 
 interface StepperRowProps {
+  kind?: 'decimal' | 'integer';
   label: string;
   mode: PreviewMode;
   value: string;
-  onDecrement?: () => void;
-  onIncrement?: () => void;
+  onCommit?: (value: number) => void;
 }
 
-// Label on the left in the 12px semibold secondary section style, stepper
+// Label on the left in the 12px semibold secondary section style, field
 // pinned to the right edge, as in the frames' global value rows.
-export function StepperRow({ label, mode, onDecrement, onIncrement, value }: StepperRowProps) {
+export function StepperRow({ kind, label, mode, onCommit, value }: StepperRowProps) {
   return (
     <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
       <SectionLabel>{label}</SectionLabel>
       <Box sx={{ ml: 'auto' }}>
-        <Stepper
-          label={label}
-          mode={mode}
-          onDecrement={onDecrement}
-          onIncrement={onIncrement}
-          value={value}
-        />
+        <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} />
       </Box>
     </Box>
   );
@@ -221,24 +249,12 @@ export function StepperRow({ label, mode, onDecrement, onIncrement, value }: Ste
 
 // Same row with the label in the 14px regular style the frames use for the
 // per-component override rows (Button, Card, Input).
-export function ComponentStepperRow({
-  label,
-  mode,
-  onDecrement,
-  onIncrement,
-  value,
-}: StepperRowProps) {
+export function ComponentStepperRow({ kind, label, mode, onCommit, value }: StepperRowProps) {
   return (
     <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
       <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{label}</Typography>
       <Box sx={{ ml: 'auto' }}>
-        <Stepper
-          label={label}
-          mode={mode}
-          onDecrement={onDecrement}
-          onIncrement={onIncrement}
-          value={value}
-        />
+        <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} />
       </Box>
     </Box>
   );

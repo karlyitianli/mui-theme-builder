@@ -14,13 +14,15 @@ import {
 } from './primitives';
 
 // Radius tab panel, from Figma frame 294:444: preset pills, the global
-// border radius stepper, and per-component override steppers for Button,
+// border radius field, and per-component override fields for Button,
 // Card, and Input.
 //
-// Phase 5 wiring: the global stepper and the presets dispatch the
-// existing set-border-radius action (0-99; the stepper range ran 0-32,
+// Phase 5 wiring: the global field and the presets dispatch the
+// existing set-border-radius action (0-99; the field's range ran 0-32,
 // the old FoundationInspector's range, until the Full preset's 99
-// raised its ceiling). set-border-radius is global only, so the Button and Input
+// raised its ceiling). The fields are typed numeric inputs since
+// Dec 5, 2026 (the stepper buttons were removed); each setter clamps
+// the committed value to the 0-99 range. set-border-radius is global only, so the Button and Input
 // overrides go through the component settings actions the old inspectors
 // use (set-button-settings / set-text-field-settings, writing
 // style.border.radius, preserving the rest of each settings object).
@@ -59,15 +61,18 @@ export function RadiusPanel() {
   const buttonRadius = buttonStyle.border?.radius ?? globalRadius;
   const inputRadius = textFieldStyle.border?.radius ?? globalRadius;
   const cardRadius = project.foundations?.shape?.cardBorderRadius ?? DEFAULT_CARD_BORDER_RADIUS;
-  const cardNumber = asNumber(cardRadius, DEFAULT_CARD_BORDER_RADIUS);
 
-  const setGlobal = (value: number) => dispatch({ type: 'set-border-radius', value });
+  const setGlobal = (value: number) =>
+    dispatch({ type: 'set-border-radius', value: clampRadius(value) });
   const setButton = (radius: number) =>
     dispatch({
       type: 'set-button-settings',
       settings: {
         ...buttonSettings,
-        style: { ...buttonStyle, border: { ...buttonStyle.border, radius } },
+        style: {
+          ...buttonStyle,
+          border: { ...buttonStyle.border, radius: clampRadius(radius) },
+        },
       },
     });
   const setInput = (radius: number) =>
@@ -75,10 +80,14 @@ export function RadiusPanel() {
       type: 'set-text-field-settings',
       settings: {
         ...textFieldSettings,
-        style: { ...textFieldStyle, border: { ...textFieldStyle.border, radius } },
+        style: {
+          ...textFieldStyle,
+          border: { ...textFieldStyle.border, radius: clampRadius(radius) },
+        },
       },
     });
-  const setCard = (value: number) => dispatch({ type: 'set-card-border-radius', value });
+  const setCard = (value: number) =>
+    dispatch({ type: 'set-card-border-radius', value: clampRadius(value) });
 
   return (
     <Stack spacing={1.5}>
@@ -90,33 +99,33 @@ export function RadiusPanel() {
         options={radiusPresets}
       />
       <StepperRow
+        kind="integer"
         label="Global border radius"
         mode={activeMode}
-        onDecrement={() => setGlobal(clampRadius(globalNumber - 1))}
-        onIncrement={() => setGlobal(clampRadius(globalNumber + 1))}
+        onCommit={setGlobal}
         value={formatRadius(globalRadius)}
       />
       <Divider />
       <SectionLabel>Overrides</SectionLabel>
       <ComponentStepperRow
+        kind="integer"
         label="Button"
         mode={activeMode}
-        onDecrement={() => setButton(clampRadius(asNumber(buttonRadius, globalNumber) - 1))}
-        onIncrement={() => setButton(clampRadius(asNumber(buttonRadius, globalNumber) + 1))}
+        onCommit={setButton}
         value={formatRadius(buttonRadius)}
       />
       <ComponentStepperRow
+        kind="integer"
         label="Card"
         mode={activeMode}
-        onDecrement={() => setCard(clampRadius(cardNumber - 1))}
-        onIncrement={() => setCard(clampRadius(cardNumber + 1))}
+        onCommit={setCard}
         value={formatRadius(cardRadius)}
       />
       <ComponentStepperRow
+        kind="integer"
         label="Input"
         mode={activeMode}
-        onDecrement={() => setInput(clampRadius(asNumber(inputRadius, globalNumber) - 1))}
-        onIncrement={() => setInput(clampRadius(asNumber(inputRadius, globalNumber) + 1))}
+        onCommit={setInput}
         value={formatRadius(inputRadius)}
       />
     </Stack>
