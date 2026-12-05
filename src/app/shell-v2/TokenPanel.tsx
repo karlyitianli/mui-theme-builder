@@ -841,7 +841,10 @@ function ColorRow({
 
   if (stacked) {
     return (
-      <Stack spacing={0.75}>
+      // Stacked grouping (Karl, Dec 5, 2026): 4px between the set's
+      // two lines, against the section's 12px between sets, so a set
+      // reads as one unit. The inline layout has no such gap.
+      <Stack spacing={0.5}>
         <Box sx={{ alignItems: 'center', display: 'flex' }}>
           {swatch}
           {labelText}
@@ -1103,7 +1106,9 @@ function ActionColorRow({
   }
 
   return (
-    <Stack spacing={0.75}>
+    // The stacked grouping matches ColorRow's: 4px within the set,
+    // the section's 12px between sets (Karl, Dec 5, 2026).
+    <Stack spacing={0.5}>
       <Box sx={{ alignItems: 'center', display: 'flex' }}>
         {swatch}
         {labelText}

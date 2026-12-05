@@ -180,6 +180,31 @@ describe('Per-row MUI palette button and menu (task 3.8)', () => {
     expect(rules).toContain('border-radius:6px');
   });
 
+  it('the button is 32 by 32 through its padding', () => {
+    renderPanel();
+    const button = paletteButton('primary');
+    const rules = rulesFor(button);
+    // jsdom has no layout, so the size is pinned by its terms: the
+    // 18px mark plus 6px of padding and the 1px outline border on
+    // each side totals 32, the color value inputs' height (Karl,
+    // Dec 5, 2026). The padding is the only term that moved.
+    expect(rules).toContain('padding:6px');
+    const mark = button.querySelector('svg');
+    expect(mark?.getAttribute('width')).toBe('18');
+    expect(mark?.getAttribute('height')).toBe('18');
+  });
+
+  it('the button tooltip opens above the button', async () => {
+    renderPanel();
+    fireEvent.mouseOver(paletteButton('primary'));
+    const tooltip = await screen.findByRole('tooltip');
+    // The role element is the tooltip's popper root, and popper
+    // stamps its resolved placement on it as a data attribute;
+    // jsdom cannot show the measured position, so the placement
+    // is pinned through that attribute.
+    expect(tooltip.getAttribute('data-popper-placement')).toBe('top');
+  });
+
   it('collapsing the section closes the menu, and expanding does not bring it back', () => {
     renderPanel();
     fireEvent.click(paletteButton('text.primary'));

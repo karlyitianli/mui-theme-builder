@@ -96,6 +96,17 @@ function draftFromValue(value: string): HsvaColor {
   return parseColorToHsva(value) ?? { h: 0, s: 0, v: 0, a: 1 };
 }
 
+// The segmented control's text and the eyedropper icon flip with
+// the mode (Karl, Dec 4, 2026): #0a0a0a on the light popover,
+// #fafafa on the dark one. Item 33 fixed both at #0a0a0a and
+// flagged the caveat that the popover's Paper follows the shell
+// theme for the scheme being edited, which made the fixed
+// near-black invisible on the dark surface; this flip resolves it.
+// Within a mode the value is the same selected or not.
+function pickerInkForMode(mode: PreviewMode): string {
+  return mode === 'dark' ? '#fafafa' : '#0a0a0a';
+}
+
 // The fields row follows the active format: one text per channel,
 // labelled by its aria word (which the tests and assistive tech read)
 // and by the short caption Karl's reference prints above each field.
@@ -249,6 +260,7 @@ export function ColorPicker({
   const lastCommittedRef = useRef(parseColorToStorage(value) ?? value);
   const dragTargetRef = useRef<'alpha' | 'hue' | 'square' | null>(null);
   const fieldsValid = parseFieldSet(colorFormat, fieldTexts) !== null;
+  const pickerInk = pickerInkForMode(mode);
   const draftHex = hsvToHex(hsva);
   const draftRgba = formatColor(rgbaFromHsva(hsva), 'rgba');
   const EyeDropperCtor = eyeDropperConstructor();
@@ -550,6 +562,12 @@ export function ColorPicker({
             />
           </Box>
           <Box sx={{ alignItems: 'center', display: 'flex', gap: 1, mt: 1.5 }}>
+            {/* The segmented control (Karl, Dec 5, 2026): the segment
+                dividers are the group's own outline border, taken from
+                the same shellBorderForMode value as the frame, so the
+                two can never drift apart; the text is the mode's ink
+                (pickerInkForMode) at the regular weight, selected or
+                not. */}
             <Box
               sx={{
                 border: shellBorderForMode(mode),
@@ -571,13 +589,12 @@ export function ColorPicker({
                       background: 'none',
                       bgcolor: active ? 'action.selected' : 'transparent',
                       border: 'none',
-                      borderColor: 'divider',
-                      borderLeft: index === 0 ? 'none' : 1,
-                      color: active ? 'text.primary' : 'text.secondary',
+                      borderLeft: index === 0 ? 'none' : shellBorderForMode(mode),
+                      color: pickerInk,
                       cursor: 'pointer',
                       flex: 1,
                       fontSize: 12,
-                      fontWeight: active ? 600 : 400,
+                      fontWeight: 400,
                       letterSpacing: '0.06em',
                       py: 0.75,
                       '&:hover': { bgcolor: active ? 'action.selected' : 'action.hover' },
@@ -590,7 +607,7 @@ export function ColorPicker({
               })}
             </Box>
             {EyeDropperCtor && (
-              <Tooltip title="Pick color from screen">
+              <Tooltip placement="top" title="Pick color from screen">
                 <IconButton
                   aria-label="Pick color from screen"
                   onClick={handleEyeDropper}
@@ -598,6 +615,7 @@ export function ColorPicker({
                   sx={{
                     border: shellBorderForMode(mode),
                     borderRadius: '6px',
+                    color: pickerInk,
                     flexShrink: 0,
                   }}
                 >

@@ -67,6 +67,22 @@ function hexInput(label: string): HTMLInputElement {
   return screen.getByLabelText(`${label} hex value`) as HTMLInputElement;
 }
 
+// The generated CSS rules for an element, following the extraction
+// pattern panel-resize.test.tsx uses: emotion writes the sx styles
+// into <style> tags, keyed by the element's css-* classes.
+function rulesFor(element: Element): string {
+  const css = Array.from(document.querySelectorAll('style'))
+    .map((tag) => tag.textContent ?? '')
+    .join('\n');
+  return (element.className?.split(' ') ?? [])
+    .filter((cls) => cls.startsWith('css-'))
+    .map((cls) => {
+      const match = css.match(new RegExp(`\\.${cls}\\{[^}]*\\}`));
+      return match?.[0] ?? '';
+    })
+    .join('\n');
+}
+
 function stubRect(
   el: HTMLElement,
   rect: { height: number; left: number; top: number; width: number },
@@ -200,6 +216,111 @@ describe('Color picker popover', () => {
       'rgba(23, 23, 23, 0.5)',
     );
     expect(probePast()).toBe(1);
+  });
+
+  it('the segmented control dividers match its outline, and its text is unbolded #0a0a0a in both states in light mode', () => {
+    renderPanel();
+    fireEvent.click(screen.getByLabelText('primary value'));
+    const selected = screen.getByRole('button', { name: 'HEX' });
+    const unselected = screen.getByRole('button', { name: 'RGBA' });
+    const last = screen.getByRole('button', { name: 'HSLA' });
+    // Karl, Dec 5, 2026: the segment text is the mode's ink at the
+    // regular weight; selection changes only the background. Light
+    // mode here; the dark-mode flip is pinned by the next test.
+    for (const segment of [selected, unselected]) {
+      const rules = rulesFor(segment);
+      expect(rules).toContain('color:#0a0a0a');
+      expect(rules).toContain('font-weight:400');
+      expect(rules).not.toContain('font-weight:600');
+    }
+    // The dividers are the frame's own border value (the light
+    // shell border, rgba(0, 0, 0, 0.1)), so divider and outline are
+    // the same colour by construction, not by a second literal.
+    const frame = selected.parentElement;
+    if (!frame) throw new Error('segmented control frame not found');
+    expect(rulesFor(frame)).toContain('border:1px solid rgba(0, 0, 0, 0.1)');
+    for (const segment of [unselected, last]) {
+      expect(rulesFor(segment)).toContain('border-left:1px solid rgba(0, 0, 0, 0.1)');
+    }
+  });
+
+  it('in dark mode the segmented control text flips to #fafafa at the same weight', () => {
+    renderPanel();
+    fireEvent.click(screen.getByText('Dark'));
+    fireEvent.click(screen.getByLabelText('primary value'));
+    const selected = screen.getByRole('button', { name: 'HEX' });
+    const unselected = screen.getByRole('button', { name: 'RGBA' });
+    const last = screen.getByRole('button', { name: 'HSLA' });
+    // Karl, Dec 4, 2026: the ink flips per mode, resolving item
+    // 33's caveat; within the mode it stays one colour at weight
+    // 400 in both states, and the dividers still match the frame
+    // (the dark shell border, white at 16 percent).
+    for (const segment of [selected, unselected]) {
+      const rules = rulesFor(segment);
+      expect(rules).toContain('color:#fafafa');
+      expect(rules).toContain('font-weight:400');
+      expect(rules).not.toContain('font-weight:600');
+      expect(rules).not.toContain('color:#0a0a0a');
+    }
+    const frame = selected.parentElement;
+    if (!frame) throw new Error('segmented control frame not found');
+    expect(rulesFor(frame)).toContain('border:1px solid rgba(255, 255, 255, 0.16)');
+    for (const segment of [unselected, last]) {
+      expect(rulesFor(segment)).toContain(
+        'border-left:1px solid rgba(255, 255, 255, 0.16)',
+      );
+    }
+  });
+
+  it('the eyedropper icon is #0a0a0a in light mode and its tooltip opens above the button', async () => {
+    class StubEyeDropper {
+      open() {
+        return Promise.resolve({ sRGBHex: '#2196f3' });
+      }
+    }
+    const windowWithDropper = window as unknown as { EyeDropper?: unknown };
+    windowWithDropper.EyeDropper = StubEyeDropper;
+    try {
+      renderPanel();
+      fireEvent.click(screen.getByLabelText('primary value'));
+      const button = screen.getByLabelText('Pick color from screen');
+      // The Phosphor mark paints with currentColor, so the button's
+      // color rule is the icon's colour (Karl, Dec 5, 2026).
+      expect(rulesFor(button)).toContain('color:#0a0a0a');
+      fireEvent.mouseOver(button);
+      // Named lookup: the picker's own Popper root also carries
+      // role="tooltip" (MUI Popper's default role), so the bare
+      // role query would match it instead of this tooltip.
+      const tooltip = await screen.findByRole('tooltip', {
+        name: 'Pick color from screen',
+      });
+      // Pinned through the popper's resolved placement attribute,
+      // the palette-menu pattern: jsdom shows no measured position.
+      expect(tooltip.getAttribute('data-popper-placement')).toBe('top');
+    } finally {
+      delete windowWithDropper.EyeDropper;
+    }
+  });
+
+  it('in dark mode the eyedropper icon flips to #fafafa', () => {
+    class StubEyeDropper {
+      open() {
+        return Promise.resolve({ sRGBHex: '#2196f3' });
+      }
+    }
+    const windowWithDropper = window as unknown as { EyeDropper?: unknown };
+    windowWithDropper.EyeDropper = StubEyeDropper;
+    try {
+      renderPanel();
+      fireEvent.click(screen.getByText('Dark'));
+      fireEvent.click(screen.getByLabelText('primary value'));
+      const button = screen.getByLabelText('Pick color from screen');
+      // The same per-mode flip as the segment text (Karl, Dec 4,
+      // 2026): the button's color rule is the icon's colour.
+      expect(rulesFor(button)).toContain('color:#fafafa');
+    } finally {
+      delete windowWithDropper.EyeDropper;
+    }
   });
 
   it('the eyedropper commits the picked color in one step where the API exists', async () => {

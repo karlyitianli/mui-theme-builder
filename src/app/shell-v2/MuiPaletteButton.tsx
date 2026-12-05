@@ -21,7 +21,11 @@ import { shellBorderForMode } from './shell-border';
 // shell's border and button radius, transparent background, the
 // shell's standard hover gray, with the logomark inside; its hover
 // tooltip reads 'MUI colors' while the descriptive aria-label
-// ('Browse MUI palette for <label>') stays for accessibility. Its
+// ('Browse MUI palette for <label>') stays for accessibility. The
+// button is 32 by 32 (Karl, Dec 5, 2026), matching the color value
+// inputs' height, reached through padding alone: the 18px mark
+// plus 6px of padding and the 1px border on each side. The
+// tooltip opens above the button, not below. Its
 // open state lives here, beside the button element that anchors the
 // menu, so a row leaving the layout (its section collapsing) takes
 // the state with it and the menu can never be orphaned the way the
@@ -57,7 +61,7 @@ export function MuiPaletteButton({ label, mode, onPick }: MuiPaletteButtonProps)
 
   return (
     <>
-      <Tooltip title="MUI colors">
+      <Tooltip placement="top" title="MUI colors">
         <IconButton
           aria-expanded={open}
           aria-haspopup="true"
@@ -70,7 +74,7 @@ export function MuiPaletteButton({ label, mode, onPick }: MuiPaletteButtonProps)
             borderRadius: '6px',
             flexShrink: 0,
             ml: 0.5,
-            p: 0.5,
+            p: 0.75,
           }}
         >
           <MuiLogomark size={18} />

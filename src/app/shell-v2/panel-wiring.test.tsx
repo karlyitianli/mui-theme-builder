@@ -868,6 +868,37 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     expect(rules).toContain('flex:1');
   });
 
+  it('stacked rows group by proximity: 4px within a set, 12px between sets', () => {
+    renderPanelAt(320);
+    // Stack spacing lands as a margin-top on every child but the
+    // first, so the generated rule on the stack root is the gap.
+    // Karl, Dec 5, 2026: within a set (label line to input line)
+    // 4px, between sets the sections' 12px, so each set reads as
+    // one unit. The Action rows share the arrangement and the gaps.
+    for (const label of ['primary', 'action.active']) {
+      const stackRoot = labelLine(label).parentElement;
+      if (!stackRoot) throw new Error(`stack root for ${label} not found`);
+      expect(rulesFor(stackRoot)).toContain('margin-top:4px');
+      const sectionStack = stackRoot.parentElement;
+      if (!sectionStack) throw new Error(`section stack for ${label} not found`);
+      expect(rulesFor(sectionStack)).toContain('margin-top:12px');
+    }
+    // The opacity rows are single-line rows, so only the between-set
+    // gap applies to them; their section stack carries the same 12px.
+    const opacityLine = screen.getByText('action.hoverOpacity').parentElement;
+    if (!opacityLine) throw new Error('opacity row not found');
+    const opacityStack = opacityLine.parentElement;
+    if (!opacityStack) throw new Error('opacity section stack not found');
+    expect(rulesFor(opacityStack)).toContain('margin-top:12px');
+  });
+
+  it('the inline layout carries no stacked gap rule', () => {
+    renderPanelAt(440);
+    // At 440 the row is one flex line; the 4px stack margin belongs
+    // to the stacked arrangement only and must not leak into it.
+    expect(rulesFor(labelLine('primary'))).not.toContain('margin-top:4px');
+  });
+
   it('the wide Action row keeps the verbatim-string contract and gains no picker', () => {
     renderPanelAt(500);
     const hover = screen.getByLabelText('action.hover value');
