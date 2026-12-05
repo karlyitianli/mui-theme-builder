@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "verify:generated": "tsc -p tsconfig.generated.json --pretty false",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:logic": "vitest run --project logic",
+    "test:render": "vitest run --project render"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
