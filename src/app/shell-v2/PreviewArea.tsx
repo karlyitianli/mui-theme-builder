@@ -16,6 +16,7 @@ import {
   Link,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 
@@ -71,6 +72,12 @@ import { useProjectReset } from './use-project-reset';
 // shell chrome, so the color is a fixed shell value, never a project
 // token, and nothing in the exported theme changes.
 const MODE_SWITCH_DARK_TRACK = '#64dd17';
+
+// The top bar's history controls (Undo, Redo, Reset) read in this
+// ink while they are enabled (Karl, Dec 5, 2026); disabled, they
+// keep the greyed rendering they had. A fixed shell value, like the
+// switch track above, never a project token.
+const TOP_BAR_ACTIVE_INK = '#0a0a0a';
 
 function ShellTopBar() {
   const { activeMode, activePreset, future, past, project } = useEditorState();
@@ -146,25 +153,48 @@ function ShellTopBar() {
 
         <Box sx={{ bgcolor: 'divider', height: 32, width: '1px' }} />
 
+        {/* Undo and Redo carry tooltips above the button (the shell
+            convention, item 33; Karl asked for these two on Dec 5,
+            2026). Each tooltip wraps a span, not the button itself,
+            so the hover still lands somewhere while the button is
+            disabled and the tooltip can open. Enabled, the buttons
+            read #0a0a0a (Karl, Dec 5, 2026); disabled they keep the
+            plain inherited rendering, as does Reset below. */}
         <Stack direction="row">
-          <IconButton
-            aria-label="Undo"
-            disabled={past.length === 0}
-            onClick={() => dispatch({ type: 'undo' })}
-            size="small"
-            sx={{ height: 36, width: 36 }}
-          >
-            <ArrowUUpLeftIcon size={16} />
-          </IconButton>
-          <IconButton
-            aria-label="Redo"
-            disabled={future.length === 0}
-            onClick={() => dispatch({ type: 'redo' })}
-            size="small"
-            sx={{ height: 36, width: 36 }}
-          >
-            <ArrowUUpRightIcon size={16} />
-          </IconButton>
+          <Tooltip placement="top" title="Undo">
+            <span>
+              <IconButton
+                aria-label="Undo"
+                disabled={past.length === 0}
+                onClick={() => dispatch({ type: 'undo' })}
+                size="small"
+                sx={{
+                  color: past.length === 0 ? 'inherit' : TOP_BAR_ACTIVE_INK,
+                  height: 36,
+                  width: 36,
+                }}
+              >
+                <ArrowUUpLeftIcon size={16} />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip placement="top" title="Redo">
+            <span>
+              <IconButton
+                aria-label="Redo"
+                disabled={future.length === 0}
+                onClick={() => dispatch({ type: 'redo' })}
+                size="small"
+                sx={{
+                  color: future.length === 0 ? 'inherit' : TOP_BAR_ACTIVE_INK,
+                  height: 36,
+                  width: 36,
+                }}
+              >
+                <ArrowUUpRightIcon size={16} />
+              </IconButton>
+            </span>
+          </Tooltip>
         </Stack>
 
         <Box sx={{ bgcolor: 'divider', height: 32, width: '1px' }} />
@@ -174,7 +204,11 @@ function ShellTopBar() {
           disabled={resetDisabled}
           onClick={requestReset}
           startIcon={<ArrowClockwiseIcon size={14} />}
-          sx={{ color: 'text.secondary', height: 32, minHeight: 32 }}
+          sx={{
+            color: resetDisabled ? 'text.secondary' : TOP_BAR_ACTIVE_INK,
+            height: 32,
+            minHeight: 32,
+          }}
           variant="text"
         >
           Reset

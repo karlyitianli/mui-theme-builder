@@ -176,6 +176,25 @@ describe('v2 top bar (Phase 4)', () => {
     expect(screen.getByRole('menuitem', { name: 'Black' })).toBeInTheDocument();
   });
 
+  it('the preset menu search field carries the shell input states', { timeout: 20000 }, () => {
+    renderWithShell(<TokenPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+    const search = screen.getByLabelText('Search themes');
+    const box = search.parentElement?.parentElement;
+    if (!box) throw new Error('preset search field box not found');
+    // The shell inputs' shared states (Karl, Dec 5, 2026): the
+    // hover wash and the active border while the input holds
+    // focus. This harness renders without the shell theme, so the
+    // wash reads as MUI's default action.hover rgba rather than
+    // the shell variable.
+    const rules = rulesFor(box as HTMLElement);
+    expect(rules).toContain(':hover');
+    expect(rules).toMatch(/background-color:rgba\(0,\s*0,\s*0,\s*0\.04\)/);
+    expect(rules).toContain(':focus-within');
+    expect(rules).toContain('border:1px solid #0a0a0a');
+  });
+
   it(
     'the preset menu marks the active preset with the selected treatment and a check',
     { timeout: 20000 },
@@ -201,6 +220,24 @@ describe('v2 top bar (Phase 4)', () => {
     const paper = list.closest('.MuiPaper-root');
     if (!paper) throw new Error('menu paper not found');
     expect(rulesFor(paper as HTMLElement)).toContain('width:500px');
+  });
+
+  it('the preset menu opens flush with the side panel edge', { timeout: 20000 }, async () => {
+    renderWithShell(<TokenPanel width={500} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theme preset: Default' }));
+    const list = screen.getByRole('menu');
+    const paper = list.closest('.MuiPaper-root');
+    if (!paper) throw new Error('menu paper not found');
+    // The menu anchors to the preset header, which spans the panel,
+    // so its computed position is the panel's own top-left corner.
+    // Popover's default marginThreshold (16) would clamp that to
+    // 16px in from the viewport edge; the menu passes 0, so the
+    // inline position Popover computes reads 0px. jsdom has no
+    // layout, so this inline style is the level the anchoring is
+    // pinned at; the visual flush is screenshot-checked.
+    await waitFor(() => expect((paper as HTMLElement).style.left).toBe('0px'));
+    expect((paper as HTMLElement).style.top).toBe('0px');
   });
 
   it('the mode switch track fills green while dark mode is active', { timeout: 20000 }, () => {
@@ -343,5 +380,60 @@ describe('v2 top bar (Phase 4)', () => {
     const exportedProject = downloadThemeMock.mock.calls[0][0];
     expect(exportedProject.colorSchemes.light.palette?.primary?.main).toBe(CUSTOM_PRIMARY);
     expect(emitThemeTsx(exportedProject)).toContain(CUSTOM_PRIMARY);
+  });
+
+  // Karl, Dec 5, 2026: the history controls read #0a0a0a while
+  // enabled (they rendered grey before) and keep the greyed
+  // rendering while disabled. Pinned at the generated-CSS level,
+  // the switch track's pattern: the ink present in a control's
+  // rules exactly while that control is enabled.
+  it('undo, redo, and reset read #0a0a0a while enabled and not while disabled', { timeout: 20000 }, () => {
+    renderWithShell(<PreviewArea />);
+
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    const reset = screen.getByRole('button', { name: 'Reset' });
+    expect(undo).toBeDisabled();
+    expect(redo).toBeDisabled();
+    expect(reset).toBeDisabled();
+    expect(rulesFor(undo)).not.toContain('#0a0a0a');
+    expect(rulesFor(redo)).not.toContain('#0a0a0a');
+    expect(rulesFor(reset)).not.toContain('#0a0a0a');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit primary' }));
+    expect(undo).not.toBeDisabled();
+    expect(reset).not.toBeDisabled();
+    expect(rulesFor(undo)).toContain('color:#0a0a0a');
+    expect(rulesFor(reset)).toContain('color:#0a0a0a');
+    expect(redo).toBeDisabled();
+    expect(rulesFor(redo)).not.toContain('#0a0a0a');
+
+    fireEvent.click(undo);
+    expect(redo).not.toBeDisabled();
+    expect(rulesFor(redo)).toContain('color:#0a0a0a');
+    expect(undo).toBeDisabled();
+    expect(reset).toBeDisabled();
+    expect(rulesFor(undo)).not.toContain('#0a0a0a');
+    expect(rulesFor(reset)).not.toContain('#0a0a0a');
+  });
+
+  // Karl, Dec 5, 2026: Undo and Redo gain hover tooltips, above
+  // the button per the shell convention (item 33). The buttons are
+  // disabled in this fresh state; the tooltip wraps a span, so the
+  // hover still opens it, which is what the mouseOver here proves.
+  it('undo and redo carry tooltips that open above the buttons', { timeout: 20000 }, async () => {
+    renderWithShell(<PreviewArea />);
+
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    fireEvent.mouseOver(undo);
+    const undoTip = await screen.findByRole('tooltip', { name: 'Undo' });
+    expect(undoTip).toHaveTextContent('Undo');
+    expect(undoTip.getAttribute('data-popper-placement')).toBe('top');
+
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    fireEvent.mouseOver(redo);
+    const redoTip = await screen.findByRole('tooltip', { name: 'Redo' });
+    expect(redoTip).toHaveTextContent('Redo');
+    expect(redoTip.getAttribute('data-popper-placement')).toBe('top');
   });
 });

@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SearchBox } from './primitives';
-import { shellBorderForMode } from './shell-border';
+import { shellActiveBorderForMode, shellBorderForMode } from './shell-border';
 
 // The shell border is scheme-aware (Karl, Nov 25, 2026): the light
 // border, black at 10 percent, is invisible on the dark background, so
@@ -15,6 +15,16 @@ describe('shellBorderForMode', () => {
   it('resolves to a light-colored border at the chosen opacity in dark mode', () => {
     expect(shellBorderForMode('dark')).toBe('1px solid rgba(255, 255, 255, 0.16)');
     expect(shellBorderForMode('dark')).not.toBe(shellBorderForMode('light'));
+  });
+});
+
+// The active border (Karl, Dec 5, 2026) is the resting border's ink
+// at full strength: the shell palette's text.primary pair, #0a0a0a
+// in light mode and #fafafa in dark.
+describe('shellActiveBorderForMode', () => {
+  it('is the full-strength ink in both modes', () => {
+    expect(shellActiveBorderForMode('light')).toBe('1px solid #0a0a0a');
+    expect(shellActiveBorderForMode('dark')).toBe('1px solid #fafafa');
   });
 });
 

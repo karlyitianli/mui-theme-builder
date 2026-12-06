@@ -55,7 +55,7 @@ function ScaleRow({ multiplier, px }: { multiplier: number; px: number }) {
   );
 }
 
-export function SpacingPanel() {
+export function SpacingPanel({ wide = false }: { wide?: boolean }) {
   const { activeMode, project } = useEditorState();
   const dispatch = useEditorDispatch();
   const baseUnit = project.foundations?.spacing ?? DEFAULT_SPACING;
@@ -77,6 +77,7 @@ export function SpacingPanel() {
         mode={activeMode}
         onCommit={setBaseUnit}
         value={`${baseUnit} px`}
+        wide={wide}
       />
       <Divider />
       <SectionLabel>Spacing scale</SectionLabel>

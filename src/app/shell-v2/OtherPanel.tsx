@@ -14,7 +14,7 @@ import {
 import { useEditorDispatch, useEditorState } from '../../state/editor-hooks';
 import type { PreviewMode } from '../../state/editor-state.types';
 import { SectionLabel } from './primitives';
-import { shellBorderForMode } from './shell-border';
+import { shellActiveBorderForMode, shellBorderForMode } from './shell-border';
 
 // Other tab panel (task 3.5, Nov 26, 2026): breakpoints, transitions,
 // and z-index, the three foundation groups Karl decided share one tab
@@ -76,6 +76,11 @@ interface NumberFieldRowProps {
   onCommit: (value: number) => void;
   suffix?: string;
   value: number;
+  // The panel's wide arrangement (Karl, Dec 5, 2026): the field
+  // drops its fixed 104px width and flexes with its row at the
+  // shell inputs' shared 268px minimum, like the Stepper boxes in
+  // the other tabs.
+  wide?: boolean;
 }
 
 function NumberFieldRow({
@@ -87,6 +92,7 @@ function NumberFieldRow({
   onCommit,
   suffix,
   value,
+  wide = false,
 }: NumberFieldRowProps) {
   const commit = (event: FocusEvent<HTMLInputElement>) => {
     const parsed = Number(event.target.value);
@@ -111,12 +117,18 @@ function NumberFieldRow({
           border: shellBorderForMode(mode),
           borderRadius: '6px',
           display: 'flex',
-          flexShrink: 0,
           gap: 0.5,
           height: 30,
           ml: 'auto',
           px: 1,
-          width: 104,
+          // The shell inputs' shared states (Karl, Dec 5, 2026):
+          // the color fields' hover wash, and the active border
+          // while the input inside holds focus (shell-border.ts).
+          '&:hover': { bgcolor: 'action.hover' },
+          '&:focus-within': { border: shellActiveBorderForMode(mode) },
+          ...(wide
+            ? { flex: '1 1 auto', minWidth: 268 }
+            : { flexShrink: 0, width: 104 }),
         }}
       >
         <InputBase
@@ -176,6 +188,8 @@ function EasingFieldRow({ ariaLabel, label, mode, onCommit, value }: EasingField
           display: 'flex',
           height: 30,
           px: 1,
+          '&:hover': { bgcolor: 'action.hover' },
+          '&:focus-within': { border: shellActiveBorderForMode(mode) },
         }}
       >
         <InputBase
@@ -192,7 +206,7 @@ function EasingFieldRow({ ariaLabel, label, mode, onCommit, value }: EasingField
   );
 }
 
-export function OtherPanel() {
+export function OtherPanel({ wide = false }: { wide?: boolean }) {
   const { activeMode, project } = useEditorState();
   const dispatch = useEditorDispatch();
   const foundations = project.foundations;
@@ -215,6 +229,7 @@ export function OtherPanel() {
           onCommit={(value) => dispatch({ type: 'set-breakpoint', key, value })}
           suffix="px"
           value={breakpoints[key]}
+          wide={wide}
         />
       ))}
       <Divider />
@@ -230,6 +245,7 @@ export function OtherPanel() {
           onCommit={(value) => dispatch({ type: 'set-transition-duration', key, value })}
           suffix="ms"
           value={duration[key]}
+          wide={wide}
         />
       ))}
       <SectionLabel>Transition easing</SectionLabel>
@@ -255,6 +271,7 @@ export function OtherPanel() {
           mode={activeMode}
           onCommit={(value) => dispatch({ type: 'set-z-index', key, value })}
           value={zIndex[key]}
+          wide={wide}
         />
       ))}
     </Stack>

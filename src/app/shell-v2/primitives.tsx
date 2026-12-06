@@ -3,7 +3,7 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGl
 import { Box, InputBase, Typography } from '@mui/material';
 
 import type { PreviewMode } from '../../state/editor-state.types';
-import { shellBorderForMode } from './shell-border';
+import { shellActiveBorderForMode, shellBorderForMode } from './shell-border';
 
 // Shared chrome pieces for the v2 shell, matching Figma frame 358:10:
 // pill tabs (Inter 14/20, 12px horizontal and 4px vertical padding, 6px gap,
@@ -48,6 +48,9 @@ interface SearchBoxProps {
 
 // Without an onChange the box is the static Phase 1 placeholder. With one
 // it is a real controlled search input (Phase 3 preview filtering).
+// The box carries the shell inputs' shared states (Karl, Dec 5, 2026):
+// the color fields' action.hover wash on hover, and the active border
+// (shell-border.ts) while the input inside holds focus.
 export function SearchBox({ mode, onChange, value }: SearchBoxProps) {
   return (
     <Box
@@ -59,6 +62,8 @@ export function SearchBox({ mode, onChange, value }: SearchBoxProps) {
         gap: 1,
         height: 32,
         px: 1.5,
+        '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-within': { border: shellActiveBorderForMode(mode) },
       }}
     >
       <MagnifyingGlassIcon color="var(--shell-palette-text-secondary)" size={14} />
@@ -107,6 +112,12 @@ interface StepperProps {
   // ("8px", "8 px", "1.50"): the input shows it verbatim and an
   // invalid entry reverts to it.
   value: string;
+  // The panel's wide arrangement (at or above the Color rows'
+  // breakpoint): the box drops its fixed 98px width and flexes with
+  // its row at a 268px minimum, the Color rows' full input span
+  // (Karl, Dec 5, 2026). Below the breakpoint the box keeps the
+  // fixed width the frames draw.
+  wide?: boolean;
   // The field's name, carried onto the input as its aria-label.
   label?: string;
   // 'integer' rounds the parsed entry before it commits (radius,
@@ -135,7 +146,7 @@ function parseEntry(text: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function Stepper({ kind = 'decimal', label, mode, onCommit, value }: StepperProps) {
+export function Stepper({ kind = 'decimal', label, mode, onCommit, value, wide = false }: StepperProps) {
   // The draft is the text being typed; null means the field shows the
   // stored display value. Committing follows the Other tab's numeric
   // fields (task 3.5): parse on blur or Enter, ignore an entry that
@@ -178,11 +189,17 @@ export function Stepper({ kind = 'decimal', label, mode, onCommit, value }: Step
         border: shellBorderForMode(mode),
         borderRadius: '6px',
         display: 'flex',
-        flexShrink: 0,
         height: 30,
         overflow: 'hidden',
         px: 1,
-        width: 98,
+        // The shell inputs' shared states (Karl, Dec 5, 2026): the
+        // color fields' hover wash, and the active border while the
+        // input inside holds focus (shell-border.ts).
+        '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-within': { border: shellActiveBorderForMode(mode) },
+        ...(wide
+          ? { minWidth: 268, width: '100%' }
+          : { flexShrink: 0, width: 98 }),
       }}
     >
       {onCommit ? (
@@ -233,16 +250,21 @@ interface StepperRowProps {
   mode: PreviewMode;
   value: string;
   onCommit?: (value: number) => void;
+  // The panel's wide arrangement: the field's wrapper flexes with
+  // the row (a 16px gap after the label) so the Stepper can take
+  // its 268px minimum and grow, instead of sitting at the right
+  // edge in its fixed 98px box.
+  wide?: boolean;
 }
 
 // Label on the left in the 12px semibold secondary section style, field
 // pinned to the right edge, as in the frames' global value rows.
-export function StepperRow({ kind, label, mode, onCommit, value }: StepperRowProps) {
+export function StepperRow({ kind, label, mode, onCommit, value, wide = false }: StepperRowProps) {
   return (
     <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
       <SectionLabel>{label}</SectionLabel>
-      <Box sx={{ ml: 'auto' }}>
-        <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} />
+      <Box sx={wide ? { flex: '1 1 auto', ml: 2 } : { ml: 'auto' }}>
+        <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} wide={wide} />
       </Box>
     </Box>
   );
@@ -250,12 +272,12 @@ export function StepperRow({ kind, label, mode, onCommit, value }: StepperRowPro
 
 // Same row with the label in the 14px regular style the frames use for the
 // per-component override rows (Button, Card, Input).
-export function ComponentStepperRow({ kind, label, mode, onCommit, value }: StepperRowProps) {
+export function ComponentStepperRow({ kind, label, mode, onCommit, value, wide = false }: StepperRowProps) {
   return (
     <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
       <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{label}</Typography>
-      <Box sx={{ ml: 'auto' }}>
-        <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} />
+      <Box sx={wide ? { flex: '1 1 auto', ml: 2 } : { ml: 'auto' }}>
+        <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} wide={wide} />
       </Box>
     </Box>
   );

@@ -3,6 +3,8 @@ import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles
 import { deriveContainedPrimarySchemeStyle } from '../../domain/components/button-recipe';
 import type { PreviewMode } from '../../state/editor-state.types';
 import { containedPrimaryVariantForStyle } from '../../theme/component-adapters/button-adapter';
+import { DropdownIcon } from '../../theme/dropdown-icon';
+import { dropdownIconElement } from '../../theme/dropdown-icon-element';
 import { externalLabelComponents } from '../../theme/external-label-components';
 import { mergeThemeComponents } from '../../theme/merge-theme-components';
 import { paletteColorMain, paletteSettingsToMui } from '../../theme/palette-adapter';
@@ -95,6 +97,23 @@ export function createShellTheme(mode: PreviewMode): Theme {
     // this line the chrome's dropdowns would fall back to MUI's
     // elevation-8 shadow and token work would have restyled the shell.
     //
+    // The dropdown defaults below are Karl's shell conventions
+    // (Dec 5, 2026). Project themes get the Phosphor caret from
+    // project-to-theme-options' foundation block; the shell theme is
+    // built from the baseline blocks instead, which carry no icon
+    // defaults, so shell selects fell back to MUI's filled triangle
+    // until the same single definitions were set here: MuiSelect
+    // takes the DropdownIcon component and MuiAutocomplete the
+    // dropdownIconElement, so every shell select and autocomplete
+    // shows the caret. And every shell menu opens directly under
+    // its anchor: Popover's default marginThreshold (16) clamps a
+    // paper that would land within 16px of a viewport edge, and the
+    // panel sits at the window's left edge, so the Font family
+    // menu landed 8px right of its field (measured: field x=8,
+    // paper clamped to x=16) until the threshold was set to 0 here.
+    // Item 37 set the same value on the preset menu itself; this
+    // default generalizes it to every menu the shell opens.
+    //
     // The MuiButton variant below is Karl's Dec 3, 2026 extension of
     // task 1.6: the shell's own contained primary buttons (the top
     // bar's Export button, the export drawer's Download button)
@@ -111,11 +130,18 @@ export function createShellTheme(mode: PreviewMode): Theme {
     // dark one), with no scheme selector involved.
     components: mergeThemeComponents(scopedComponents, {
       MuiMenu: {
+        defaultProps: { marginThreshold: 0 },
         styleOverrides: {
           paper: {
             boxShadow: '0 8px 24px rgb(0 0 0 / 0.12)',
           },
         },
+      },
+      MuiSelect: {
+        defaultProps: { IconComponent: DropdownIcon },
+      },
+      MuiAutocomplete: {
+        defaultProps: { popupIcon: dropdownIconElement },
       },
       MuiButton: {
         variants: [

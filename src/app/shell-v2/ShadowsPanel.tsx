@@ -41,7 +41,7 @@ const shadowPresetValues: Array<Required<ShadowSettings>> = [
 
 const clampElevation = (value: number) => Math.min(24, Math.max(0, value));
 
-export function ShadowsPanel() {
+export function ShadowsPanel({ wide = false }: { wide?: boolean }) {
   const { activeMode, project } = useEditorState();
   const dispatch = useEditorDispatch();
   const shadows = resolveShadows(project.foundations?.shadows);
@@ -72,6 +72,7 @@ export function ShadowsPanel() {
         mode={activeMode}
         onCommit={(value) => setElevation('global', value)}
         value={String(shadows.global)}
+        wide={wide}
       />
       <Divider />
       <SectionLabel>Overrides</SectionLabel>
@@ -81,6 +82,7 @@ export function ShadowsPanel() {
         mode={activeMode}
         onCommit={(value) => setElevation('button', value)}
         value={String(shadows.button)}
+        wide={wide}
       />
       <ComponentStepperRow
         kind="integer"
@@ -88,6 +90,7 @@ export function ShadowsPanel() {
         mode={activeMode}
         onCommit={(value) => setElevation('card', value)}
         value={String(shadows.card)}
+        wide={wide}
       />
       <ComponentStepperRow
         kind="integer"
@@ -95,6 +98,7 @@ export function ShadowsPanel() {
         mode={activeMode}
         onCommit={(value) => setElevation('input', value)}
         value={String(shadows.input)}
+        wide={wide}
       />
       <ComponentStepperRow
         kind="integer"
@@ -102,6 +106,7 @@ export function ShadowsPanel() {
         mode={activeMode}
         onCommit={(value) => setElevation('menu', value)}
         value={String(shadows.menu)}
+        wide={wide}
       />
     </Stack>
   );

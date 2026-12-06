@@ -33,7 +33,7 @@ import {
 } from '../../theme/create-runtime-theme';
 import { PANEL_STACKED_BREAKPOINT, PANEL_WIDTH_DEFAULT } from './panel-width';
 import { PillTab, SearchBox } from './primitives';
-import { shellBorderForMode } from './shell-border';
+import { shellActiveBorderForMode, shellBorderForMode } from './shell-border';
 import { ColorPicker } from './ColorPicker';
 import {
   formatStoredColor,
@@ -268,6 +268,15 @@ type TokenTab = (typeof tokenTabs)[number];
 // excluded tweakcn's theme count, its save affordance, and its
 // dark-mode and shuffle icons; the flow is unchanged, so choosing a
 // row still goes through requestPreset and its confirm.
+//
+// Anchoring (Karl, Dec 5, 2026): Menu already opens directly under
+// its anchor at the anchor's left edge (its default anchorOrigin is
+// bottom-left), but Popover's default marginThreshold (16) clamps
+// the paper that far from the viewport's edges, and the panel sits
+// flush with the window's left edge, so the paper landed 16px in
+// from the panel's edge and stuck out past its right. The menu
+// passes marginThreshold 0, so the paper's left edge sits on the
+// panel's left edge and its panel-width right edge lands flush too.
 function PresetRow({ mode, width }: { mode: PreviewMode; width: number }) {
   const { activePreset } = useEditorState();
   const { cancelReset, confirmOpen, confirmPresetName, confirmReset, requestPreset } =
@@ -336,6 +345,7 @@ function PresetRow({ mode, width }: { mode: PreviewMode; width: number }) {
       </Box>
       <Menu
         anchorEl={anchorEl}
+        marginThreshold={0}
         onClose={close}
         open={anchorEl !== null}
         slotProps={{ paper: { sx: { width } } }}
@@ -357,6 +367,11 @@ function PresetRow({ mode, width }: { mode: PreviewMode; width: number }) {
               gap: 1,
               height: 32,
               px: 1.5,
+              // The shell inputs' shared states (Karl, Dec 5, 2026):
+              // the color fields' hover wash, and the active border
+              // while the search input holds focus (shell-border.ts).
+              '&:hover': { bgcolor: 'action.hover' },
+              '&:focus-within': { border: shellActiveBorderForMode(mode) },
             }}
           >
             <MagnifyingGlassIcon color="var(--shell-palette-text-secondary)" size={14} />
@@ -789,12 +804,19 @@ function ColorRow({
       onClick={(event) => onOpenPicker(event.currentTarget)}
       sx={{
         alignItems: 'center',
-        border: shellBorderForMode(activeMode),
+        // The shell inputs' active state (Karl, Dec 5, 2026): the
+        // field carries the active border (shell-border.ts) while
+        // its picker is open, and while the input inside holds
+        // focus, so the two read as one state.
+        border: pickerOpen
+          ? shellActiveBorderForMode(activeMode)
+          : shellBorderForMode(activeMode),
         borderRadius: '6px',
         display: 'flex',
         height: 32,
         px: 1,
         '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-within': { border: shellActiveBorderForMode(activeMode) },
         ...(stacked
           ? { flex: 1, minWidth: 0 }
           : {
@@ -946,12 +968,26 @@ function ColorSection({
   );
 }
 
-// An Action opacity row: label on the left, a bordered 78x32 box on
-// the right. It follows the Other tab's
+// An Action opacity row. It follows the Other tab's
 // numeric-field pattern (commit on blur or Enter, invalid entries
 // ignored and reverted), except opacities are decimals, so the value
-// is clamped to 0 to 1 rather than rounded to an integer.
-function OpacityRow({ label, opacityKey, value }: OpacityRowData) {
+// is clamped to 0 to 1 rather than rounded to an integer. Its two
+// layouts follow the panel's width like the color rows' (Karl,
+// Dec 5, 2026): stacked below the breakpoint (label line, then the
+// field spanning the row), and inline at or above it, where the
+// field drops its old fixed 78px box for a 268px minimum, the
+// color rows' full input span (the 228px field, the 8px gap, and
+// the 32px palette button), right-aligned and flexing with the
+// row. The label truncates like the color rows' labels, which the
+// wide field's minimum needs: at widths just past the breakpoint
+// the longest label and the 268px field together exceed the row,
+// and the label ellipsizes instead of overflowing.
+function OpacityRow({
+  label,
+  opacityKey,
+  stacked,
+  value,
+}: OpacityRowData & { stacked: boolean }) {
   const { activeMode } = useEditorState();
   const dispatch = useEditorDispatch();
 
@@ -973,35 +1009,71 @@ function OpacityRow({ label, opacityKey, value }: OpacityRowData) {
     if (event.key === 'Enter') event.currentTarget.blur();
   };
 
+  const labelText = (
+    <Typography
+      sx={{
+        fontSize: 14,
+        lineHeight: '20px',
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+      title={label}
+    >
+      {label}
+    </Typography>
+  );
+  const field = (
+    <Box
+      sx={{
+        alignItems: 'center',
+        border: shellBorderForMode(activeMode),
+        borderRadius: '6px',
+        display: 'flex',
+        height: 32,
+        justifyContent: 'center',
+        minWidth: 0,
+        // The shell inputs' shared states (Karl, Dec 5, 2026): the
+        // color fields' hover wash, and the active border while the
+        // input inside holds focus (shell-border.ts).
+        '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-within': { border: shellActiveBorderForMode(activeMode) },
+        ...(stacked
+          ? { flex: 1 }
+          : { flex: '1 1 auto', minWidth: 268, ml: 'auto' }),
+      }}
+    >
+      <InputBase
+        key={value}
+        defaultValue={String(value)}
+        inputProps={{ 'aria-label': `${label} value` }}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        sx={{
+          fontSize: 14,
+          lineHeight: '20px',
+          '& input': { p: 0, textAlign: 'center' },
+        }}
+      />
+    </Box>
+  );
+
+  if (stacked) {
+    return (
+      // The stacked grouping matches the color rows': 4px within
+      // the set, the section's 12px between sets (Karl, Dec 5, 2026).
+      <Stack spacing={0.5}>
+        <Box sx={{ alignItems: 'center', display: 'flex' }}>{labelText}</Box>
+        <Box sx={{ alignItems: 'center', display: 'flex' }}>{field}</Box>
+      </Stack>
+    );
+  }
+
   return (
     <Box sx={{ alignItems: 'center', display: 'flex', height: 32 }}>
-      <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{label}</Typography>
-      <Box
-        sx={{
-          alignItems: 'center',
-          border: shellBorderForMode(activeMode),
-          borderRadius: '6px',
-          display: 'flex',
-          flexShrink: 0,
-          height: 32,
-          justifyContent: 'center',
-          ml: 'auto',
-          width: 78,
-        }}
-      >
-        <InputBase
-          key={value}
-          defaultValue={String(value)}
-          inputProps={{ 'aria-label': `${label} value` }}
-          onBlur={commit}
-          onKeyDown={onKeyDown}
-          sx={{
-            fontSize: 14,
-            lineHeight: '20px',
-            '& input': { p: 0, textAlign: 'center' },
-          }}
-        />
-      </Box>
+      {labelText}
+      {field}
     </Box>
   );
 }
@@ -1059,8 +1131,26 @@ function ActionColorRow({
       }}
     />
   );
+  // The label truncates exactly as ColorRow's does (Karl, Dec 5,
+  // 2026): min-width 0 with hidden overflow and an ellipsis, the
+  // full code path on the title. Without it the longest label
+  // (action.disabledBackground) could not shrink and ran under the
+  // field instead of truncating.
   const labelText = (
-    <Typography sx={{ fontSize: 14, lineHeight: '20px', ml: 1.5 }}>{label}</Typography>
+    <Typography
+      sx={{
+        fontSize: 14,
+        lineHeight: '20px',
+        ml: 1.5,
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+      title={label}
+    >
+      {label}
+    </Typography>
   );
   const field = (
     <Box
@@ -1074,6 +1164,7 @@ function ActionColorRow({
         minWidth: 0,
         px: 1,
         '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-within': { border: shellActiveBorderForMode(activeMode) },
         ...(stacked
           ? { flex: 1 }
           : { flex: '1 1 auto', maxWidth: 228, ml: 'auto', width: 228 }),
@@ -1186,7 +1277,13 @@ function ActionSection({
 // split out of the Action section (Karl, Dec 4, 2026) so each section
 // holds one kind of row. The rows still write palette.action keys
 // through set-action-opacity; only their home in the panel moved.
-function ActionOpacitySection({ opacityRows }: { opacityRows: OpacityRowData[] }) {
+function ActionOpacitySection({
+  opacityRows,
+  stacked,
+}: {
+  opacityRows: OpacityRowData[];
+  stacked: boolean;
+}) {
   const [expanded, setExpanded] = useState(true);
   return (
     <SectionShell
@@ -1195,7 +1292,7 @@ function ActionOpacitySection({ opacityRows }: { opacityRows: OpacityRowData[] }
       title="Action opacity"
     >
       {opacityRows.map((row) => (
-        <OpacityRow key={row.opacityKey} {...row} />
+        <OpacityRow key={row.opacityKey} {...row} stacked={stacked} />
       ))}
     </SectionShell>
   );
@@ -1340,34 +1437,34 @@ export function TokenPanel({ width = PANEL_WIDTH_DEFAULT }: { width?: number }) 
                 <ActionSection colorRows={filteredAction.colorRows} stacked={stacked} />
               )}
               {actionOpacityVisible && (
-                <ActionOpacitySection opacityRows={filteredAction.opacityRows} />
+                <ActionOpacitySection opacityRows={filteredAction.opacityRows} stacked={stacked} />
               )}
             </Stack>
           </>
         )}
         {activeTab === 'Typography' && (
           <Box sx={{ mt: 1.5 }}>
-            <TypographyPanel />
+            <TypographyPanel wide={!stacked} />
           </Box>
         )}
         {activeTab === 'Spacing' && (
           <Box sx={{ mt: 1.5 }}>
-            <SpacingPanel />
+            <SpacingPanel wide={!stacked} />
           </Box>
         )}
         {activeTab === 'Radius' && (
           <Box sx={{ mt: 1.5 }}>
-            <RadiusPanel />
+            <RadiusPanel wide={!stacked} />
           </Box>
         )}
         {activeTab === 'Shadows' && (
           <Box sx={{ mt: 1.5 }}>
-            <ShadowsPanel />
+            <ShadowsPanel wide={!stacked} />
           </Box>
         )}
         {activeTab === 'Other' && (
           <Box sx={{ mt: 1.5 }}>
-            <OtherPanel />
+            <OtherPanel wide={!stacked} />
           </Box>
         )}
       </Box>

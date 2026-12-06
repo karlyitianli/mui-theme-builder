@@ -16,6 +16,20 @@ export function shellBorderForMode(mode: PreviewMode): string {
     : '1px solid rgba(0, 0, 0, 0.1)';
 }
 
+// The shell inputs' active border (Karl, Dec 5, 2026), derived from
+// the resting border above: the resting border is the mode's ink at
+// a low alpha (black at 10 percent, white at 16), so the active
+// state is that same ink at full strength, the shell palette's
+// text.primary (#0a0a0a in light mode, #fafafa in dark, the pair the
+// picker's ink helper uses, item 34). Hover lightens an input's fill
+// (the shell's action.hover wash); active strengthens its edge to
+// this border. An input carries it while it holds focus, and a
+// color field carries it while its picker is open, so focus and an
+// open picker read as one state across the shell's inputs.
+export function shellActiveBorderForMode(mode: PreviewMode): string {
+  return mode === 'dark' ? '1px solid #fafafa' : '1px solid #0a0a0a';
+}
+
 // The color the left panel's resize edge turns while the edge is
 // hovered, focused, or dragged (Karl, Nov 25, 2026): a bright blue,
 // Material blue 500, so the whole edge reads as the active control.

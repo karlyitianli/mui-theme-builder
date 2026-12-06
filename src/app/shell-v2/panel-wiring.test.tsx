@@ -1,5 +1,5 @@
 import { useReducer } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -929,11 +929,17 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
       if (!sectionStack) throw new Error(`section stack for ${label} not found`);
       expect(rulesFor(sectionStack)).toContain('margin-top:12px');
     }
-    // The opacity rows are single-line rows, so only the between-set
-    // gap applies to them; their section stack carries the same 12px.
+    // The opacity rows stack like the color rows (Dec 5, 2026), so
+    // their row stack carries the same 4px within-set gap, and the
+    // section stack above it the same 12px between sets. (This pin
+    // moved one level up with that change: the label's parent is
+    // now the row's label line, not the row itself.)
     const opacityLine = screen.getByText('action.hoverOpacity').parentElement;
     if (!opacityLine) throw new Error('opacity row not found');
-    const opacityStack = opacityLine.parentElement;
+    const opacityRowStack = opacityLine.parentElement;
+    if (!opacityRowStack) throw new Error('opacity row stack not found');
+    expect(rulesFor(opacityRowStack)).toContain('margin-top:4px');
+    const opacityStack = opacityRowStack.parentElement;
     if (!opacityStack) throw new Error('opacity section stack not found');
     expect(rulesFor(opacityStack)).toContain('margin-top:12px');
   });
@@ -1000,5 +1006,246 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     fireEvent.change(hoverOpacity, { target: { value: '0.5' } });
     fireEvent.blur(hoverOpacity);
     expect(probeProjectResponsive().colorSchemes.light.palette?.action?.hoverOpacity).toBe(0.5);
+  });
+
+  it('the opacity rows stack below the breakpoint and sit inline at it (Dec 5, 2026)', () => {
+    renderPanelAt(439);
+    const stackedInput = screen.getByLabelText('action.hoverOpacity value');
+    const stackedLine = labelLine('action.hoverOpacity');
+    expect(stackedLine.contains(stackedInput)).toBe(false);
+    // The stack root above the label's line holds the field's line.
+    expect(stackedLine.parentElement?.contains(stackedInput)).toBe(true);
+    cleanup();
+
+    renderPanelAt(440);
+    const inlineInput = screen.getByLabelText('action.hoverOpacity value');
+    expect(labelLine('action.hoverOpacity').contains(inlineInput)).toBe(true);
+  });
+
+  it('the wide opacity field takes the 268px minimum of the color rows input span', () => {
+    renderPanelAt(500);
+    const rules = rulesFor(fieldBox('action.hoverOpacity'));
+    expect(rules).toContain('min-width:268px');
+    expect(rules).toContain('flex:1 1 auto');
+    expect(rules).not.toContain('width:78px');
+    cleanup();
+
+    // Stacked, the field spans the row instead: no 268px minimum.
+    renderPanelAt(320);
+    const stackedRules = rulesFor(fieldBox('action.hoverOpacity'));
+    expect(stackedRules).not.toContain('min-width:268px');
+    expect(stackedRules).toContain('flex:1');
+  });
+
+  it('the Action labels truncate like the standard rows labels (Dec 5, 2026)', () => {
+    renderPanelAt(500);
+    const label = screen.getByText('action.disabledBackground');
+    const rules = rulesFor(label);
+    expect(rules).toContain('text-overflow:ellipsis');
+    expect(rules).toContain('overflow:hidden');
+    expect(rules).toContain('white-space:nowrap');
+    expect(rules).toContain('min-width:0');
+    expect(label).toHaveAttribute('title', 'action.disabledBackground');
+  });
+
+  it('the other tabs stepper fields take the 268px minimum when the panel is wide', () => {
+    renderPanelAt(500);
+    fireEvent.click(screen.getByText('Radius'));
+    const input = screen.getByLabelText('Global border radius');
+    const box = input.parentElement?.parentElement;
+    if (!box) throw new Error('stepper box not found');
+    const rules = rulesFor(box);
+    expect(rules).toContain('min-width:268px');
+    expect(rules).not.toContain('width:98px');
+  });
+
+  it('the other tabs stepper fields keep their 98px box below the breakpoint', () => {
+    renderPanelAt(320);
+    fireEvent.click(screen.getByText('Radius'));
+    const input = screen.getByLabelText('Global border radius');
+    const box = input.parentElement?.parentElement;
+    if (!box) throw new Error('stepper box not found');
+    const rules = rulesFor(box);
+    expect(rules).toContain('width:98px');
+    expect(rules).not.toContain('min-width:268px');
+  });
+});
+
+// Shell input states (Karl, Dec 5, 2026): every input the shell
+// renders shares two states with the color fields. Hover paints
+// the field with the shell palette's action.hover wash (the color
+// fields' rule since task 3.7), and the active state steps the
+// field's border up to full-strength ink (shellActiveBorderForMode:
+// the resting border is that ink at a low alpha, the active border
+// is the ink itself), carried while the input holds focus and, for
+// a color field, while its picker is open. These tests render under
+// the shell theme, as the task 3.7 hover test does, so the hover
+// reads as the shell variable.
+describe('Shell input states (Dec 5, 2026)', () => {
+  afterEach(() => cleanup());
+
+  function renderShellPanel() {
+    function Harness() {
+      const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+        ...createInitialEditorState(),
+        activePreset: 'black' as const,
+        project: findThemePreset('black').createProject(),
+      }));
+      return (
+        <ThemeProvider theme={createShellTheme('light')}>
+          <EditorStateContext value={state}>
+            <EditorDispatchContext value={dispatch}>
+              <TokenPanel />
+            </EditorDispatchContext>
+          </EditorStateContext>
+        </ThemeProvider>
+      );
+    }
+    return render(<Harness />);
+  }
+
+  // Every generated rule that mentions the element's classes,
+  // pseudo-state rules included (the panel suites' chunk pattern).
+  function rulesFor(el: HTMLElement): string {
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    const classes = Array.from(el.classList);
+    return css
+      .split('}')
+      .filter((chunk) => classes.some((cls) => chunk.includes(`.${cls}`)))
+      .join('}');
+  }
+
+  // Only the element's base rules (no pseudo states), so the
+  // picker-open assertion reads the border the field itself carries
+  // rather than its :focus-within rule (the primitives pattern).
+  function baseRulesFor(el: HTMLElement): string {
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    return (el.className?.split(' ') ?? [])
+      .filter((cls) => cls.startsWith('css-'))
+      .map((cls) => css.match(new RegExp(`\\.${cls}\\{[^}]*\\}`))?.[0] ?? '')
+      .join('\n');
+  }
+
+  function fieldBox(label: string): HTMLElement {
+    const input = screen.getByLabelText(`${label} value`);
+    const box = input.parentElement?.parentElement;
+    if (!box) throw new Error(`field box for ${label} not found`);
+    return box;
+  }
+
+  it('the panel search carries the hover wash and the active border on focus', () => {
+    renderShellPanel();
+    const input = screen.getByLabelText('Search');
+    const box = input.parentElement?.parentElement;
+    if (!box) throw new Error('search box not found');
+    const rules = rulesFor(box);
+    expect(rules).toContain(':hover');
+    expect(rules).toContain('background-color:var(--shell-palette-action-hover)');
+    expect(rules).toContain(':focus-within');
+    expect(rules).toContain('border:1px solid #0a0a0a');
+  });
+
+  it('a color field carries the active border while its picker is open', () => {
+    renderShellPanel();
+    // Closed, the field's own border is the resting shell border;
+    // the ink appears only in its :focus-within rule.
+    expect(baseRulesFor(fieldBox('primary'))).toMatch(
+      /border:1px solid rgba\(0,\s*0,\s*0,\s*0\.1\)/,
+    );
+    expect(baseRulesFor(fieldBox('primary'))).not.toContain('border:1px solid #0a0a0a');
+    expect(rulesFor(fieldBox('primary'))).toContain(':focus-within');
+
+    fireEvent.click(screen.getByLabelText('primary value'));
+    expect(screen.getByTestId('color-picker-square')).toBeInTheDocument();
+    expect(baseRulesFor(fieldBox('primary'))).toContain('border:1px solid #0a0a0a');
+  });
+
+  it('the Action color and opacity fields carry the focus active border', () => {
+    renderShellPanel();
+    for (const label of ['action.active', 'action.hoverOpacity']) {
+      const rules = rulesFor(fieldBox(label));
+      expect(rules).toContain(':hover');
+      expect(rules).toContain('background-color:var(--shell-palette-action-hover)');
+      expect(rules).toContain(':focus-within');
+      expect(rules).toContain('border:1px solid #0a0a0a');
+    }
+  });
+});
+
+// Shell dropdowns (Karl, Dec 5, 2026): every select and autocomplete
+// in the shell shows the Phosphor CaretDown instead of MUI's filled
+// triangle, and every shell menu opens directly underneath its
+// field. Both come from the shell theme's defaults (MuiSelect
+// IconComponent, MuiAutocomplete popupIcon, MuiMenu
+// marginThreshold 0), so these pins render the panel under the
+// shell theme, the way NewShell does. The Templates autocomplete
+// already carried the caret element and its popper already opens
+// flush (measured in the browser probe), so the render pins here
+// cover the selects, whose icon and menu both changed.
+describe('Shell dropdowns (Dec 5, 2026)', () => {
+  afterEach(() => cleanup());
+
+  function renderShellPanel() {
+    function Harness() {
+      const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
+        ...createInitialEditorState(),
+        activePreset: 'black' as const,
+        project: findThemePreset('black').createProject(),
+      }));
+      return (
+        <ThemeProvider theme={createShellTheme('light')}>
+          <EditorStateContext value={state}>
+            <EditorDispatchContext value={dispatch}>
+              <TokenPanel />
+            </EditorDispatchContext>
+          </EditorStateContext>
+        </ThemeProvider>
+      );
+    }
+    return render(<Harness />);
+  }
+
+  it('the Typography selects show the Phosphor caret, not the MUI triangle', () => {
+    renderShellPanel();
+    fireEvent.click(screen.getByText('Typography'));
+    // The family select, plus the variant editor's two selects once
+    // a variant is open: all three take the icon from the shell
+    // theme's MuiSelect default, so each renders the Phosphor glyph
+    // at its pinned 18px (MUI's own arrow is a 24px MuiSvgIcon).
+    fireEvent.click(screen.getByText('Heading 1'));
+    for (const name of ['Font family', 'Font weight', 'Text transform']) {
+      const select = screen.getByRole('combobox', { name });
+      // The icon is the combobox's sibling inside the outlined
+      // input root, not its child, so the search scopes to that root.
+      const root = select.closest('.MuiOutlinedInput-root');
+      const icon = root?.querySelector('svg.MuiSelect-icon');
+      expect(icon).not.toBeNull();
+      expect(icon?.getAttribute('width')).toBe('18');
+      expect(icon?.getAttribute('class')).not.toContain('MuiSvgIcon');
+    }
+  });
+
+  it('the Font family menu opens directly under its field', { timeout: 20000 }, async () => {
+    renderShellPanel();
+    fireEvent.click(screen.getByText('Typography'));
+    fireEvent.mouseDown(screen.getByLabelText('Font family'));
+    const listbox = screen.getByRole('listbox');
+    const paper = listbox.closest('.MuiPaper-root');
+    if (!paper) throw new Error('menu paper not found');
+    // The preset menu's pin (item 37), at the level jsdom exposes:
+    // Popover computes the paper's inline position from the anchor,
+    // and jsdom's zero rects put the anchor at the viewport origin,
+    // where Popover's default marginThreshold (16) would clamp both
+    // coordinates to 16px. The shell theme's MuiMenu default sets
+    // the threshold to 0, so the position reads 0px, the field's
+    // own corner. The visual flush is screenshot-checked (the
+    // browser probe measured the paper 8px right of the field
+    // before this change, at exactly the clamped 16px).
+    await waitFor(() => expect((paper as HTMLElement).style.left).toBe('0px'));
+    expect((paper as HTMLElement).style.top).toBe('0px');
   });
 });

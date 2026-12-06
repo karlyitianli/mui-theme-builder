@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { EditorDispatchContext, EditorStateContext } from '../../state/editor-context-value';
 import { createInitialEditorState } from '../../state/editor-reducer';
+import { DropdownIcon } from '../../theme/dropdown-icon';
 import { NewShell } from './NewShell';
 import { SearchBox } from './primitives';
 import { createShellTheme, SHELL_FONT_FAMILY } from './shell-theme';
@@ -80,6 +81,32 @@ describe('createShellTheme', () => {
       const components = JSON.stringify(createShellTheme(mode).components);
       expect(components).not.toContain('var(--mui-');
       expect(components).toContain('var(--shell-palette-primary-main)');
+    }
+  });
+
+  it('carries the shell dropdown defaults in both modes (Dec 5, 2026)', () => {
+    // Karl's shell conventions: every shell select and autocomplete
+    // shows the Phosphor caret (the same single definitions project
+    // themes get from project-to-theme-options), and every shell
+    // menu opens directly under its anchor, which Popover's default
+    // marginThreshold (16) prevents for any menu near a viewport
+    // edge until the theme default sets it to 0.
+    for (const mode of ['light', 'dark'] as const) {
+      const theme = createShellTheme(mode);
+      const select = theme.components?.MuiSelect as
+        | { defaultProps?: { IconComponent?: unknown } }
+        | undefined;
+      expect(select?.defaultProps?.IconComponent).toBe(DropdownIcon);
+      const autocomplete = theme.components?.MuiAutocomplete as
+        | { defaultProps?: { popupIcon?: { type?: unknown } } }
+        | undefined;
+      // The element object rides through createTheme's merge, so
+      // its identity is pinned by the component it renders.
+      expect(autocomplete?.defaultProps?.popupIcon?.type).toBe(DropdownIcon);
+      const menu = theme.components?.MuiMenu as
+        | { defaultProps?: { marginThreshold?: number } }
+        | undefined;
+      expect(menu?.defaultProps?.marginThreshold).toBe(0);
     }
   });
 

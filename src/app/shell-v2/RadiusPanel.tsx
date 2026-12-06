@@ -49,7 +49,7 @@ function asNumber(value: CssLengthValue, fallback: number): number {
 
 const clampRadius = (value: number) => Math.min(99, Math.max(0, value));
 
-export function RadiusPanel() {
+export function RadiusPanel({ wide = false }: { wide?: boolean }) {
   const { activeMode, project } = useEditorState();
   const dispatch = useEditorDispatch();
   const globalRadius = project.foundations?.shape?.borderRadius ?? DEFAULT_BORDER_RADIUS;
@@ -104,6 +104,7 @@ export function RadiusPanel() {
         mode={activeMode}
         onCommit={setGlobal}
         value={formatRadius(globalRadius)}
+        wide={wide}
       />
       <Divider />
       <SectionLabel>Overrides</SectionLabel>
@@ -113,6 +114,7 @@ export function RadiusPanel() {
         mode={activeMode}
         onCommit={setButton}
         value={formatRadius(buttonRadius)}
+        wide={wide}
       />
       <ComponentStepperRow
         kind="integer"
@@ -120,6 +122,7 @@ export function RadiusPanel() {
         mode={activeMode}
         onCommit={setCard}
         value={formatRadius(cardRadius)}
+        wide={wide}
       />
       <ComponentStepperRow
         kind="integer"
@@ -127,6 +130,7 @@ export function RadiusPanel() {
         mode={activeMode}
         onCommit={setInput}
         value={formatRadius(inputRadius)}
+        wide={wide}
       />
     </Stack>
   );

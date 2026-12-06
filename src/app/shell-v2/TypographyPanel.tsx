@@ -152,7 +152,15 @@ function VariantRow({
 // it shows and edits from are the variant's resolved values, so the
 // first edit from an unset variant pins the value the theme already
 // applies (the pattern the Color panel's auto rows use).
-function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }) {
+function VariantEditor({
+  mode,
+  row,
+  wide = false,
+}: {
+  mode: PreviewMode;
+  row: VariantRowData;
+  wide?: boolean;
+}) {
   const dispatch = useEditorDispatch();
   const patch = (partial: {
     fontSize?: number;
@@ -171,6 +179,7 @@ function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }
         mode={mode}
         onCommit={(value) => patch({ fontSize: clamp(value, 8, 128) })}
         value={formatPx(row.fontSize)}
+        wide={wide}
       />
       <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
         <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>Font weight</Typography>
@@ -225,6 +234,7 @@ function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }
         mode={mode}
         onCommit={(value) => patch({ lineHeight: round2(clamp(value, 0.8, 3)) })}
         value={formatLineHeight(row.lineHeight)}
+        wide={wide}
       />
       <ComponentStepperRow
         kind="decimal"
@@ -232,6 +242,7 @@ function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }
         mode={mode}
         onCommit={(value) => patch({ letterSpacing: round2(clamp(value, -2, 10)) })}
         value={formatPx(row.letterSpacing)}
+        wide={wide}
       />
     </Stack>
   );
@@ -245,7 +256,7 @@ function VariantEditor({ mode, row }: { mode: PreviewMode; row: VariantRowData }
 // font back to it.
 const NO_FONT_VALUE = '';
 
-export function TypographyPanel() {
+export function TypographyPanel({ wide = false }: { wide?: boolean }) {
   const { activeMode, project } = useEditorState();
   const dispatch = useEditorDispatch();
   const [selectedVariant, setSelectedVariant] = useState<TypographyVariant | null>(null);
@@ -325,6 +336,7 @@ export function TypographyPanel() {
           dispatch({ type: 'set-base-font-size', value: clamp(value, 10, 24) })
         }
         value={`${baseFontSize} px`}
+        wide={wide}
       />
       {/* No global Letter spacing row: the model has no global
           letter-spacing field, so the frame's static "0 px" row read
@@ -348,7 +360,7 @@ export function TypographyPanel() {
       {selectedRow && (
         <>
           <Divider />
-          <VariantEditor mode={activeMode} row={selectedRow} />
+          <VariantEditor mode={activeMode} row={selectedRow} wide={wide} />
         </>
       )}
     </Stack>

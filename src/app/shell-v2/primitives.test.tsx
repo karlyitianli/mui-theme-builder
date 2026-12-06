@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Stepper } from './primitives';
+import { SearchBox, Stepper } from './primitives';
 
 // Karl's dark-mode report (Nov 25, 2026): the stepper borders (Base
 // font size, Letter spacing) read as near-white lines on the dark
@@ -167,5 +167,75 @@ describe('Stepper (numeric input)', () => {
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(onCommit).not.toHaveBeenCalled();
     expect(input.value).toBe('14 px');
+  });
+});
+
+// Dec 5, 2026: the shell's inputs share two states with the color
+// fields (Karl): the action.hover wash on hover, and an active
+// border at full-strength ink while the input holds focus (the
+// resting border is that ink at a low alpha; see shell-border.ts).
+// The Stepper and the SearchBox both carry them. Under this file's
+// plain theme the hover resolves to MUI's own action.hover rgba.
+describe('Shell input states (Stepper and SearchBox)', () => {
+  afterEach(() => cleanup());
+
+  // Every generated rule that mentions the element's classes,
+  // pseudo-state rules included (rulesFor above reads base rules
+  // only, which cannot see :hover or :focus-within).
+  function allRulesFor(element: Element): string {
+    const css = documentStyles();
+    const classes = Array.from(element.classList);
+    return css
+      .split('}')
+      .filter((chunk) => classes.some((cls) => chunk.includes(`.${cls}`)))
+      .join('}');
+  }
+
+  function expectSharedStates(box: Element, ink: string) {
+    const rules = allRulesFor(box);
+    expect(rules).toContain(':hover');
+    expect(rules).toMatch(/background-color:rgba\(0,\s*0,\s*0,\s*0\.04\)/);
+    expect(rules).toContain(':focus-within');
+    expect(rules).toContain(`border:1px solid ${ink}`);
+  }
+
+  it('the stepper carries the hover wash and the light-mode active border', () => {
+    renderStepper('light');
+    expectSharedStates(stepperBox(), '#0a0a0a');
+  });
+
+  it('the stepper active border flips to the dark-mode ink', () => {
+    renderStepper('dark');
+    expectSharedStates(stepperBox(), '#fafafa');
+  });
+
+  it('the search box carries the same states', () => {
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <SearchBox mode="light" onChange={() => undefined} value="" />
+      </ThemeProvider>,
+    );
+    const input = screen.getByLabelText('Search');
+    const box = input.parentElement?.parentElement;
+    if (!box) throw new Error('search box not found');
+    expectSharedStates(box, '#0a0a0a');
+  });
+
+  it('the wide stepper drops the 98px width for the 268px minimum', () => {
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <Stepper label="Base font size" mode="light" onCommit={() => undefined} value="14 px" wide />
+      </ThemeProvider>,
+    );
+    const rules = rulesFor(stepperBox());
+    expect(rules).toContain('min-width:268px');
+    expect(rules).not.toContain('width:98px');
+  });
+
+  it('the narrow stepper keeps the 98px width and no 268px minimum', () => {
+    renderStepper('light');
+    const rules = rulesFor(stepperBox());
+    expect(rules).toContain('width:98px');
+    expect(rules).not.toContain('min-width:268px');
   });
 });

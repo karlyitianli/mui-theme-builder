@@ -109,3 +109,68 @@ describe('OtherPanel (task 3.5)', () => {
     expect(input).toHaveValue('cubic-bezier(0.4, 0, 1, 1)');
   });
 });
+
+// Dec 5, 2026: the Other tab's numeric fields join the shell
+// inputs' shared treatment: the hover wash and focus active border,
+// and in the panel's wide arrangement the same 268px minimum as
+// the other tabs' stepper fields (this tab has its own field rows
+// rather than the shared Stepper, so the treatment is applied to
+// them directly).
+describe('OtherPanel shell input states and wide fields (Dec 5, 2026)', () => {
+  afterEach(() => cleanup());
+
+  function renderPanelAt(width?: number) {
+    function Harness() {
+      const [state, dispatch] = useReducer(editorReducer, undefined, createInitialEditorState);
+      return (
+        <EditorStateContext value={state}>
+          <EditorDispatchContext value={dispatch}>
+            <TokenPanel width={width} />
+          </EditorDispatchContext>
+        </EditorStateContext>
+      );
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByText('Other'));
+  }
+
+  function rulesFor(el: HTMLElement): string {
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    const classes = Array.from(el.classList);
+    return css
+      .split('}')
+      .filter((chunk) => classes.some((cls) => chunk.includes(`.${cls}`)))
+      .join('}');
+  }
+
+  function fieldBox(label: string): HTMLElement {
+    const input = screen.getByLabelText(label);
+    const box = input.parentElement?.parentElement;
+    if (!box) throw new Error(`field box for ${label} not found`);
+    return box as HTMLElement;
+  }
+
+  it('the numeric fields carry the hover wash and the focus active border', () => {
+    renderPanelAt();
+    const rules = rulesFor(fieldBox('Breakpoint md'));
+    expect(rules).toContain(':hover');
+    expect(rules).toMatch(/background-color:rgba\(0,\s*0,\s*0,\s*0\.04\)/);
+    expect(rules).toContain(':focus-within');
+    expect(rules).toContain('border:1px solid #0a0a0a');
+  });
+
+  it('the wide numeric field takes the 268px minimum; the narrow keeps 104px', () => {
+    renderPanelAt(500);
+    const wideRules = rulesFor(fieldBox('Breakpoint md'));
+    expect(wideRules).toContain('min-width:268px');
+    expect(wideRules).not.toContain('width:104px');
+    cleanup();
+
+    renderPanelAt();
+    const narrowRules = rulesFor(fieldBox('Breakpoint md'));
+    expect(narrowRules).toContain('width:104px');
+    expect(narrowRules).not.toContain('min-width:268px');
+  });
+});
