@@ -80,6 +80,21 @@ describe('Stepper (numeric input)', () => {
     return { input: screen.getByLabelText('Base font size') as HTMLInputElement, onCommit };
   }
 
+  it('styles the value like the color token inputs: left-aligned, regular weight, 8px inset', () => {
+    // Karl, Dec 5, 2026: the stepper's typed value matches the
+    // ColorRow value fields, which read left-aligned at the regular
+    // weight (no font-weight override) inside an 8px-inset field.
+    // The old input read centered at weight 500, flush to the border.
+    const { input } = renderField('integer');
+    const root = input.parentElement;
+    if (!root) throw new Error('input root not found');
+    const rootRules = rulesFor(root);
+    expect(rootRules).not.toContain('text-align:center');
+    expect(rootRules).not.toContain('font-weight:500');
+    expect(rulesFor(stepperBox())).toContain('padding-left:8px');
+    expect(rulesFor(stepperBox())).toContain('padding-right:8px');
+  });
+
   it('renders an input and no plus or minus buttons', () => {
     const { input } = renderField('integer');
     expect(input).toBeInTheDocument();

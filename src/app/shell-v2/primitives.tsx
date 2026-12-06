@@ -144,7 +144,10 @@ export function Stepper({ kind = 'decimal', label, mode, onCommit, value }: Step
   // task 3.7) rather than relying on the blur it triggers, and the
   // committed-text ref keeps that blur from committing a second time.
   // Karl removed the stepper's plus/minus buttons on Dec 5, 2026 in
-  // favour of this typed input.
+  // favour of this typed input, and matched its text to the color
+  // token inputs the same day: left-aligned at the regular weight
+  // (no fontWeight override, the color inputs' effective 400) with
+  // the color fields' 8px inset (px: 1 on the box below).
   const [draft, setDraft] = useState<string | null>(null);
   const committedTextRef = useRef<string | null>(null);
   const cancelledRef = useRef(false);
@@ -178,6 +181,7 @@ export function Stepper({ kind = 'decimal', label, mode, onCommit, value }: Step
         flexShrink: 0,
         height: 30,
         overflow: 'hidden',
+        px: 1,
         width: 98,
       }}
     >
@@ -203,9 +207,8 @@ export function Stepper({ kind = 'decimal', label, mode, onCommit, value }: Step
           sx={{
             flex: 1,
             fontSize: 13,
-            fontWeight: 500,
             lineHeight: '20px',
-            '& input': { p: 0, textAlign: 'center' },
+            '& input': { p: 0 },
           }}
           value={draft ?? value}
         />
@@ -214,9 +217,7 @@ export function Stepper({ kind = 'decimal', label, mode, onCommit, value }: Step
           sx={{
             flex: 1,
             fontSize: 13,
-            fontWeight: 500,
             lineHeight: '20px',
-            textAlign: 'center',
           }}
         >
           {value}
