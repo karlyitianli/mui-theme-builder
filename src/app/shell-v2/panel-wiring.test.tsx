@@ -802,8 +802,9 @@ describe('TokenPanel color labels and value inputs (task 3.7)', () => {
     // The picker-backed rows and the Action color rows alike: Karl
     // had the values read centered (Dec 4, 2026) and asked for the
     // centering removed, so no text-align:center rule may style
-    // either input. (The Action opacity fields are numeric and keep
-    // their centering; they are not color inputs.)
+    // either input. (The Action opacity fields had their own
+    // centering until Dec 6, 2026, when Karl asked for them
+    // left-aligned too; their pin lives with the opacity rows.)
     for (const label of ['primary', 'action.active']) {
       const root = fieldInput(label).parentElement;
       if (!root) throw new Error(`input root for ${label} not found`);
@@ -1035,6 +1036,39 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     const stackedRules = rulesFor(fieldBox('action.hoverOpacity'));
     expect(stackedRules).not.toContain('min-width:268px');
     expect(stackedRules).toContain('flex:1');
+  });
+
+  it('the opacity values are left-aligned like the color inputs (Karl, Dec 6, 2026)', () => {
+    renderPanelAt(500);
+    // Karl had the values read centered and asked for left
+    // alignment: no text-align:center rule may style the input,
+    // the input spans the box, and the box carries the color
+    // fields' 8px inset. Both layouts share the one field element,
+    // so the wide render pins it for both.
+    const input = screen.getByLabelText('action.hoverOpacity value');
+    const root = input.parentElement;
+    if (!root) throw new Error('opacity input root not found');
+    expect(rulesFor(root)).not.toContain('text-align:center');
+    expect(rulesFor(root)).toContain('width:100%');
+    const boxRules = rulesFor(fieldBox('action.hoverOpacity'));
+    expect(boxRules).toContain('padding-left:8px');
+    expect(boxRules).toContain('padding-right:8px');
+  });
+
+  it('the inline opacity field keeps an 8px gap from its label (Karl, Dec 6, 2026)', () => {
+    renderPanelAt(500);
+    // Karl had the label run straight into the field: the uncapped
+    // flex-grow field absorbed all free space, so the auto margin
+    // collapsed to zero. A fixed 8px left margin holds the gap at
+    // every width while the field still flexes; the stacked layout
+    // has no adjacent label and field, so it carries no such margin.
+    const rules = rulesFor(fieldBox('action.hoverOpacity'));
+    expect(rules).toContain('margin-left:8px');
+    cleanup();
+
+    renderPanelAt(320);
+    const stackedRules = rulesFor(fieldBox('action.hoverOpacity'));
+    expect(stackedRules).not.toContain('margin-left:8px');
   });
 
   it('the Action labels truncate like the standard rows labels (Dec 5, 2026)', () => {

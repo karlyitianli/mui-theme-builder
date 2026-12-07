@@ -410,8 +410,14 @@ function CategorySection({ category, collapsed, entries, onToggle }: CategorySec
 function ComponentsView() {
   const { activeMode } = useEditorState();
   const [query, setQuery] = useState('');
+  // The MUI X section starts collapsed, so its lazy chunk loads on
+  // first open rather than at startup (first wave, Karl, Dec 6,
+  // 2026). The header and its badge still render, and search still
+  // surfaces the section, so the card is one click away; collapsing
+  // is the same state a user collapse produces, so nothing else in
+  // the section behaviour is special-cased.
   const [collapsedCategories, setCollapsedCategories] = useState<ReadonlySet<string>>(
-    new Set(),
+    new Set(['MUI X']),
   );
 
   const filtered = filterPreviewComponents(PREVIEW_COMPONENTS, query);

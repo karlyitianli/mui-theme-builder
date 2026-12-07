@@ -9,6 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 
+import { LazyDataGridDemo } from './mui-x-lazy';
 import {
   AccordionDemo,
   AlertDemo,
@@ -171,6 +172,22 @@ import {
 // has no page of its own), so its entry's docsUrl repeats the App
 // Bar entry's URL, the registry's one intentional duplicate (see
 // the Utils demos in component-demos.tsx).
+
+// The MUI X category follows Utils (first wave, Karl, Dec 6,
+// 2026): the separate @mui/x-* package family, kept in its own
+// section so the boundary between the @mui/material components and
+// the X packages stays legible. It opens with one card, the
+// Community Data Grid, on a small static dataset; Date Calendar,
+// Tree View, and Charts are recorded direction, not built (see the
+// open tasks in PROJECT_STATUS.md). The card's demo lives in
+// mui-x-demos.tsx and loads lazily through the LazyDataGridDemo
+// wrapper in mui-x-lazy.tsx, so the chunk is fetched only when the
+// section is first opened, and the section starts collapsed for the
+// same reason (see ComponentsView in PreviewArea.tsx). No theme
+// component overrides are involved: the grid reads the project
+// theme through the card's PreviewProvider like every other card,
+// and if it ever needs an override to look right that is a flag,
+// not a build, because overrides are parked (Karl, Nov 25, 2026).
 
 export interface PreviewComponentEntry {
   category: string;
@@ -559,6 +576,13 @@ export const PREVIEW_COMPONENTS: PreviewComponentEntry[] = [
     name: 'useScrollTrigger',
     docsUrl: 'https://mui.com/material-ui/react-app-bar/',
     render: () => <UseScrollTriggerDemo />,
+  },
+  {
+    category: 'MUI X',
+    id: 'data-grid',
+    name: 'Data Grid',
+    docsUrl: 'https://mui.com/x/react-data-grid/',
+    render: () => <LazyDataGridDemo />,
   },
 ];
 

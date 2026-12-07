@@ -363,21 +363,22 @@ describe('PreviewArea Navigation section', () => {
     expect(screen.getAllByText('Link')).toHaveLength(5);
   });
 
-  it('filters across all seven categories through the search box', { timeout: 20000 }, () => {
+  it('filters across all eight categories through the search box', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.change(screen.getByPlaceholderText('Search'), {
       target: { value: 'pagination' },
     });
     expect(screen.getByText('Pagination')).toBeInTheDocument();
     expect(screen.getByText('Navigation')).toBeInTheDocument();
-    // No Inputs, Data Display, Feedback, Surfaces, Layout, or
-    // Utils entry matches, so those sections drop out.
+    // No Inputs, Data Display, Feedback, Surfaces, Layout, Utils,
+    // or MUI X entry matches, so those sections drop out.
     expect(screen.queryByText('Inputs')).not.toBeInTheDocument();
     expect(screen.queryByText('Data Display')).not.toBeInTheDocument();
     expect(screen.queryByText('Feedback')).not.toBeInTheDocument();
     expect(screen.queryByText('Surfaces')).not.toBeInTheDocument();
     expect(screen.queryByText('Layout')).not.toBeInTheDocument();
     expect(screen.queryByText('Utils')).not.toBeInTheDocument();
+    expect(screen.queryByText('MUI X')).not.toBeInTheDocument();
     expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
     expect(screen.queryByText('Card')).not.toBeInTheDocument();
   });
@@ -453,6 +454,66 @@ describe('PreviewArea Utils section', () => {
   });
 });
 
+describe('PreviewArea MUI X section', () => {
+  afterEach(() => cleanup());
+
+  it('renders the MUI X section after Utils with a badge count of 1', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    const utilsHeader = screen.getByText('Utils');
+    const muiXHeader = screen.getByText('MUI X');
+    expect(
+      utilsHeader.compareDocumentPosition(muiXHeader) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(muiXHeader.parentElement?.textContent).toContain('1');
+  });
+
+  it('starts collapsed, so the Data Grid chunk is not loaded', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    expect(screen.getByText('MUI X')).toBeInTheDocument();
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  });
+
+  it(
+    'expands from its header and loads the Data Grid card',
+    { timeout: 20000 },
+    async () => {
+      renderPreviewArea();
+      fireEvent.click(screen.getByText('MUI X'));
+      await screen.findByRole('grid', {}, { timeout: 10000 });
+      expect(screen.getByText('Data Grid')).toBeInTheDocument();
+      expect(
+        screen.getByRole('columnheader', { name: 'Name' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'MUI documentation for Data Grid' }),
+      ).toHaveAttribute('href', 'https://mui.com/x/react-data-grid/');
+    },
+  );
+
+  it('collapses again from its header, hiding the card', { timeout: 20000 }, async () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('MUI X'));
+    await screen.findByRole('grid', {}, { timeout: 10000 });
+    fireEvent.click(screen.getByText('MUI X'));
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+  });
+
+  it('surfaces the section through search, still collapsed', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.change(screen.getByPlaceholderText('Search'), {
+      target: { value: 'data grid' },
+    });
+    expect(screen.getByText('MUI X')).toBeInTheDocument();
+    expect(screen.getByText('MUI X').parentElement?.textContent).toContain('1');
+    // The collapsed-section contract, shared with every section:
+    // the header and badge show, the card stays hidden until the
+    // section is expanded.
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+  });
+});
+
 describe('PreviewArea section counts and docs links (tasks 3.1 and 3.2)', () => {
   afterEach(() => cleanup());
 
@@ -466,6 +527,7 @@ describe('PreviewArea section counts and docs links (tasks 3.1 and 3.2)', () => 
       ['Navigation', '9'],
       ['Layout', '4'],
       ['Utils', '8'],
+      ['MUI X', '1'],
     ];
     for (const [category, count] of counts) {
       const header = screen.getByText(category).parentElement;

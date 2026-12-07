@@ -1032,8 +1032,11 @@ function OpacityRow({
         borderRadius: '6px',
         display: 'flex',
         height: 32,
-        justifyContent: 'center',
         minWidth: 0,
+        // The color fields' 8px inset (Karl, Dec 6, 2026): the value
+        // reads left-aligned like the color inputs, not flush
+        // against the border.
+        px: 1,
         // The shell inputs' shared states (Karl, Dec 5, 2026): the
         // color fields' hover wash, and the active border while the
         // input inside holds focus (shell-border.ts).
@@ -1041,19 +1044,31 @@ function OpacityRow({
         '&:focus-within': { border: shellActiveBorderForMode(activeMode) },
         ...(stacked
           ? { flex: 1 }
-          : { flex: '1 1 auto', minWidth: 268, ml: 'auto' }),
+          // The 8px gap between label and field (Karl, Dec 6, 2026):
+          // the color rows read it as leftover space (their field is
+          // capped at 228px, so the auto margin holds the rest), but
+          // this field has no cap and its flex-grow absorbs all free
+          // space, so ml: 'auto' collapsed to zero and the label ran
+          // straight into the field. A fixed margin is not absorbed
+          // by flex-grow, so the gap holds at every width while the
+          // field still flexes to fill the row.
+          : { flex: '1 1 auto', minWidth: 268, ml: 1 }),
       }}
     >
       <InputBase
         key={value}
         defaultValue={String(value)}
+        // Left-aligned like the color inputs (Karl, Dec 6, 2026):
+        // the value was centered, and fullWidth keeps the input
+        // spanning the box so the text sits at its left edge.
+        fullWidth
         inputProps={{ 'aria-label': `${label} value` }}
         onBlur={commit}
         onKeyDown={onKeyDown}
         sx={{
           fontSize: 14,
           lineHeight: '20px',
-          '& input': { p: 0, textAlign: 'center' },
+          '& input': { p: 0 },
         }}
       />
     </Box>

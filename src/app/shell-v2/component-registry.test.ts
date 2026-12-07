@@ -174,6 +174,14 @@ const OMITTED_UTILS_NAMES = ['CSS Baseline', 'Global Styles', 'No SSR', 'Transit
 
 const OMITTED_UTILS_IDS = ['css-baseline', 'global-styles', 'no-ssr', 'transitions'];
 
+// The MUI X category (first wave, Karl, Dec 6, 2026): the separate
+// @mui/x-* package family, with one card so far, the Community Data
+// Grid. Date Calendar, Tree View, and Charts are recorded direction
+// in PROJECT_STATUS.md, not entries here.
+const EXPECTED_MUI_X_NAMES = ['Data Grid'];
+
+const EXPECTED_MUI_X_IDS = ['data-grid'];
+
 const inputsEntries = () =>
   PREVIEW_COMPONENTS.filter((entry) => entry.category === 'Inputs');
 const dataDisplayEntries = () =>
@@ -188,6 +196,8 @@ const layoutEntries = () =>
   PREVIEW_COMPONENTS.filter((entry) => entry.category === 'Layout');
 const utilsEntries = () =>
   PREVIEW_COMPONENTS.filter((entry) => entry.category === 'Utils');
+const muiXEntries = () =>
+  PREVIEW_COMPONENTS.filter((entry) => entry.category === 'MUI X');
 
 describe('PREVIEW_COMPONENTS (Inputs registry)', () => {
   it('contains the MUI Inputs components in alphabetical order, all in Inputs', () => {
@@ -398,6 +408,7 @@ describe('PREVIEW_COMPONENTS (Utils registry)', () => {
       ...EXPECTED_NAVIGATION_NAMES,
       ...EXPECTED_LAYOUT_NAMES,
       ...EXPECTED_UTILS_NAMES,
+      ...EXPECTED_MUI_X_NAMES,
     ]);
     const groups = groupPreviewComponents(PREVIEW_COMPONENTS);
     expect(groups.map((group) => group.category)).toEqual([
@@ -408,6 +419,7 @@ describe('PREVIEW_COMPONENTS (Utils registry)', () => {
       'Navigation',
       'Layout',
       'Utils',
+      'MUI X',
     ]);
     expect(groups[6].entries.map((entry) => entry.name)).toEqual(EXPECTED_UTILS_NAMES);
   });
@@ -424,6 +436,33 @@ describe('PREVIEW_COMPONENTS (Utils registry)', () => {
   });
 });
 
+describe('PREVIEW_COMPONENTS (MUI X registry)', () => {
+  it('contains the Community Data Grid as the only MUI X entry', () => {
+    expect(muiXEntries().map((entry) => entry.name)).toEqual(EXPECTED_MUI_X_NAMES);
+    expect(muiXEntries().map((entry) => entry.id)).toEqual(EXPECTED_MUI_X_IDS);
+    for (const entry of muiXEntries()) {
+      expect(entry.category).toBe('MUI X');
+      expect(typeof entry.render).toBe('function');
+    }
+  });
+
+  it('places MUI X after Utils as the eighth group', () => {
+    const groups = groupPreviewComponents(PREVIEW_COMPONENTS);
+    expect(groups[7].category).toBe('MUI X');
+    expect(groups[7].entries.map((entry) => entry.name)).toEqual(EXPECTED_MUI_X_NAMES);
+  });
+
+  it('links the Data Grid card to the MUI X documentation', () => {
+    const entry = muiXEntries().find((candidate) => candidate.id === 'data-grid');
+    expect(entry?.docsUrl).toBe('https://mui.com/x/react-data-grid/');
+  });
+
+  it('finds the Data Grid through the preview search', () => {
+    const found = filterPreviewComponents(PREVIEW_COMPONENTS, 'data grid');
+    expect(found.map((entry) => entry.id)).toEqual(['data-grid']);
+  });
+});
+
 describe('filterPreviewComponents (preview search)', () => {
   it('returns everything for an empty or blank query', () => {
     expect(filterPreviewComponents(PREVIEW_COMPONENTS, '')).toHaveLength(
@@ -433,7 +472,8 @@ describe('filterPreviewComponents (preview search)', () => {
         EXPECTED_SURFACES_NAMES.length +
         EXPECTED_NAVIGATION_NAMES.length +
         EXPECTED_LAYOUT_NAMES.length +
-        EXPECTED_UTILS_NAMES.length,
+        EXPECTED_UTILS_NAMES.length +
+        EXPECTED_MUI_X_NAMES.length,
     );
     expect(filterPreviewComponents(PREVIEW_COMPONENTS, '   ')).toHaveLength(
       EXPECTED_INPUT_NAMES.length +
@@ -442,7 +482,8 @@ describe('filterPreviewComponents (preview search)', () => {
         EXPECTED_SURFACES_NAMES.length +
         EXPECTED_NAVIGATION_NAMES.length +
         EXPECTED_LAYOUT_NAMES.length +
-        EXPECTED_UTILS_NAMES.length,
+        EXPECTED_UTILS_NAMES.length +
+        EXPECTED_MUI_X_NAMES.length,
     );
   });
 
@@ -499,9 +540,11 @@ describe('filterPreviewComponents (preview search)', () => {
     expect(
       filterPreviewComponents(PREVIEW_COMPONENTS, 'Pagination').map((entry) => entry.name),
     ).toEqual(['Pagination']);
+    // 'grid' matched only the Layout Grid card until the MUI X
+    // category landed; it now matches the Data Grid card as well.
     expect(
       filterPreviewComponents(PREVIEW_COMPONENTS, 'grid').map((entry) => entry.name),
-    ).toEqual(['Grid']);
+    ).toEqual(['Grid', 'Data Grid']);
     expect(
       filterPreviewComponents(PREVIEW_COMPONENTS, 'STACK').map((entry) => entry.name),
     ).toEqual(['Stack']);
@@ -537,15 +580,22 @@ describe('filterPreviewComponents (preview search)', () => {
 });
 
 // Task 3.2: every card links to its component's MUI documentation
-// page. The URL slug follows the entry id, with two exceptions:
+// page. The URL slug follows the entry id, with three exceptions:
 // Radio Group's docs live on the Radio buttons page, and
 // useScrollTrigger is documented on the App Bar page, so its URL
-// repeats the App Bar entry's, the registry's one duplicate.
+// repeats the App Bar entry's, the registry's one duplicate; and
+// MUI X entries link under mui.com/x/ instead of
+// mui.com/material-ui/, because the X packages are documented
+// separately from the Material UI components.
 describe('PREVIEW_COMPONENTS docs URLs (task 3.2)', () => {
   it('gives every entry a well-formed MUI docs URL, with one documented duplicate', () => {
     const urls = PREVIEW_COMPONENTS.map((entry) => entry.docsUrl);
-    for (const url of urls) {
-      expect(url).toMatch(/^https:\/\/mui\.com\/material-ui\/react-[a-z-]+\/$/);
+    for (const entry of PREVIEW_COMPONENTS) {
+      if (entry.category === 'MUI X') {
+        expect(entry.docsUrl).toMatch(/^https:\/\/mui\.com\/x\/react-[a-z-]+\/$/);
+      } else {
+        expect(entry.docsUrl).toMatch(/^https:\/\/mui\.com\/material-ui\/react-[a-z-]+\/$/);
+      }
     }
     const duplicates = urls.filter((url, index) => urls.indexOf(url) !== index);
     expect(duplicates).toEqual(['https://mui.com/material-ui/react-app-bar/']);

@@ -899,3 +899,148 @@ describe('Preview theme treatments', () => {
     }
   });
 });
+
+// MUI X preview cards (first wave, Karl, Dec 6, 2026): one card,
+// the Community Data Grid, loaded lazily through the registry's
+// React.lazy entry. The grid is async by construction: the first
+// render commits the Suspense fallback and the grid mounts once the
+// chunk resolves, so these tests await it. The findBy waits carry a
+// 10s budget because the chunk import under gate load exceeds
+// Testing Library's 1s default; without it the two tests below
+// failed in the full run while passing in isolation (gate, Dec 6,
+// 2026). In jsdom the grid renders its headers and, with
+// autoHeight, its rows; what the assertions read is roles and text,
+// not pixels, like the dashboard-template tests.
+describe('MUI X preview cards', () => {
+  afterEach(() => cleanup());
+
+  function renderThemedGrid(mode: 'light' | 'dark') {
+    const entry = PREVIEW_COMPONENTS.find((candidate) => candidate.id === 'data-grid');
+    if (!entry) throw new Error('registry is missing the data-grid entry');
+    return render(
+      <PreviewProvider mode={mode} project={defaultProjectFixture}>
+        <>{entry.render()}</>
+      </PreviewProvider>,
+    );
+  }
+
+  // The grid binds to the project theme through a generated
+  // MuiDataGridVariables-* class on its root: one rule mapping the
+  // grid's --DataGrid-t-* tokens to the theme's --mui-palette-*
+  // variables. That rule is the jsdom-level pin that the grid reads
+  // the theme rather than literals. (role="grid" is the inner
+  // .MuiDataGrid-main element, so the root is reached through it.)
+  function dataGridVariablesRule(root: Element): string {
+    const varClass = (root.className?.split(' ') ?? []).find((cls) =>
+      cls.startsWith('MuiDataGridVariables-'),
+    );
+    if (!varClass) return '';
+    const match = documentStyles().match(new RegExp(`\\.${varClass}\\{([^}]*)\\}`));
+    return match?.[1] ?? '';
+  }
+
+  // The dark scheme's palette variable block: X components carry no
+  // per-component [data-dark] rules (there are none for the grid),
+  // so the dark palette is pinned here, at the block the grid's
+  // variables resolve against.
+  function darkPaletteBlock(): string {
+    const match = documentStyles().match(/\[data-dark\]\{([^}]*)\}/);
+    return match?.[1] ?? '';
+  }
+
+  it('shows the loading skeleton on first render, before the chunk resolves', () => {
+    // No earlier test in this file renders the entry, so the lazy
+    // import is still pending and the Suspense fallback commits.
+    const { container } = renderEntry('data-grid');
+    expect(container.querySelector('.MuiSkeleton-root')).not.toBeNull();
+  });
+
+  it(
+    'Data Grid renders its column headers and rows',
+    { timeout: 20000 },
+    async () => {
+      renderEntry('data-grid');
+      await screen.findByRole('grid', {}, { timeout: 10000 });
+      for (const header of ['Name', 'Title', 'Department', 'Status', 'Projects']) {
+        expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument();
+      }
+      for (const name of [
+        'Ada Lovelace',
+        'Grace Hopper',
+        'Alan Turing',
+        'Margaret Hamilton',
+        'Tim Berners-Lee',
+      ]) {
+        expect(screen.getByText(name)).toBeInTheDocument();
+      }
+    },
+  );
+
+  it(
+    'Data Grid starts with the Grace Hopper row selected',
+    { timeout: 20000 },
+    async () => {
+      renderEntry('data-grid');
+      await screen.findByRole('grid', {}, { timeout: 10000 });
+      const row = screen.getByRole('row', { name: /Grace Hopper/ });
+      expect(row).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('row', { name: /Ada Lovelace/ })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
+    },
+  );
+
+  it(
+    'Data Grid reads the project theme in light mode',
+    { timeout: 20000 },
+    async () => {
+      renderThemedGrid('light');
+      const grid = await screen.findByRole('grid', {}, { timeout: 10000 });
+      const root = grid.closest('.MuiDataGrid-root');
+      expect(root).not.toBeNull();
+      const variables = dataGridVariablesRule(root as Element);
+      // The grid's border, background, and foreground come from the
+      // theme's palette variables, not literals: TableCell border for
+      // the row lines, paper for the surface, primary text for the
+      // cell content.
+      for (const declaration of [
+        '--DataGrid-t-color-border-base:var(--mui-palette-TableCell-border)',
+        '--DataGrid-t-color-background-base:var(--mui-palette-background-paper)',
+        '--DataGrid-t-color-foreground-base:var(--mui-palette-text-primary)',
+      ]) {
+        expect(variables).toContain(declaration);
+      }
+    },
+  );
+
+  it(
+    'Data Grid reads the project theme in dark mode',
+    { timeout: 20000 },
+    async () => {
+      renderThemedGrid('dark');
+      const grid = await screen.findByRole('grid', {}, { timeout: 10000 });
+      for (const header of ['Name', 'Title', 'Department', 'Status', 'Projects']) {
+        expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument();
+      }
+      const root = grid.closest('.MuiDataGrid-root');
+      expect(root).not.toBeNull();
+      // The token mapping is mode-independent; the mode lives in the
+      // palette variables it points at, so the same binding is
+      // pinned here and the dark values at the block it resolves
+      // against: the Black preset's dark background, text, and
+      // divider.
+      expect(dataGridVariablesRule(root as Element)).toContain(
+        '--DataGrid-t-color-foreground-base:var(--mui-palette-text-primary)',
+      );
+      const dark = darkPaletteBlock();
+      for (const declaration of [
+        '--mui-palette-background-default:#0a0a0a',
+        '--mui-palette-text-primary:#fafafa',
+        '--mui-palette-divider:#262626',
+      ]) {
+        expect(dark).toContain(declaration);
+      }
+    },
+  );
+});
