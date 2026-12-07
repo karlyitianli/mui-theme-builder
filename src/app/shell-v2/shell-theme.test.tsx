@@ -110,6 +110,44 @@ describe('createShellTheme', () => {
     }
   });
 
+  it('pins the shell select fields at 32px with the 7px caret insets (Dec 6, 2026)', () => {
+    // Karl's Dec 6, 2026 caret rule: the 18px caret sits with 7px
+    // above and below in a 32px field (7 + 18 + 7 = 32), and the
+    // displayed value's line box is 18px too. The baseline's
+    // OutlinedInput minHeight is 36, which used to win over the
+    // selects' own height: 30 and left the fields 36px tall with
+    // the icon 2px low (MUI's top: calc(50% - 0.5em) reads the
+    // inherited 14px font), so the height is pinned in the theme
+    // and the icon takes explicit 7px insets; right stays MUI's
+    // 7px. The Autocomplete's caret needs no positioning rule:
+    // its endAdornment is transform-centered, so in the 32px field
+    // the 22px popup button centers at 5px and the icon at 7px.
+    for (const mode of ['light', 'dark'] as const) {
+      const theme = createShellTheme(mode);
+      const outlined = theme.components?.MuiOutlinedInput as {
+        styleOverrides?: { root?: Record<string, unknown> };
+      };
+      expect(outlined?.styleOverrides?.root?.height).toBe(32);
+      expect(outlined?.styleOverrides?.root?.minHeight).toBe(32);
+      // The deep merge keeps the baseline's root treatment.
+      expect(outlined?.styleOverrides?.root?.borderRadius).toBe(6);
+      const select = theme.components?.MuiSelect as {
+        styleOverrides?: {
+          icon?: Record<string, unknown>;
+          select?: Record<string, unknown>;
+        };
+      };
+      expect(select?.styleOverrides?.icon).toEqual({ top: 7, bottom: 7 });
+      expect(select?.styleOverrides?.select?.lineHeight).toBe('18px');
+      // The deep merge keeps the baseline's select padding.
+      expect(select?.styleOverrides?.select?.padding).toBe('8px 36px 8px 12px');
+      const autocomplete = theme.components?.MuiAutocomplete as {
+        styleOverrides?: { input?: Record<string, unknown> };
+      };
+      expect(autocomplete?.styleOverrides?.input?.lineHeight).toBe('18px');
+    }
+  });
+
   it('scopes its CSS variables under the shell prefix', () => {
     // The preview themes own the --mui-* variables on global selectors;
     // the shell prefix is what keeps the two variable sets apart in the

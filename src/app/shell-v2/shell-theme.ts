@@ -137,11 +137,57 @@ export function createShellTheme(mode: PreviewMode): Theme {
           },
         },
       },
+      // Shell select and autocomplete fields are 32px tall (Dec 6,
+      // 2026): the baseline's OutlinedInput minHeight is 36, which
+      // used to win over the selects' own height: 30 and left the
+      // fields 36px tall, so the height is pinned here and the
+      // per-component heights are gone. Only the shell's own
+      // OutlinedInputs live under this theme (the three Typography
+      // selects and the Templates picker's TextField); every other
+      // shell input is an InputBase, and the preview demos render
+      // under the project theme, so nothing else moves.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            height: 32,
+            minHeight: 32,
+          },
+        },
+      },
       MuiSelect: {
         defaultProps: { IconComponent: DropdownIcon },
+        styleOverrides: {
+          // Karl's Dec 6, 2026 caret rule: the 18px caret sits with
+          // 7px above and below in the 32px field (7 + 18 + 7 = 32),
+          // replacing MUI's top: calc(50% - 0.5em), which reads the
+          // inherited 14px font and landed the icon 2px low
+          // (measured before the change: top 11px, bottom 7px, in
+          // the 36px field). Right stays MUI's 7px. The bottom: 7
+          // is documentary as much as positional: for a replaced
+          // element with a fixed 18px height, CSS ignores bottom
+          // when top and height are set, so top: 7px does the
+          // positioning and the 7px bottom gap follows from the
+          // arithmetic. The displayed value's line box is 18px
+          // too, so the text sits at 7px top and bottom in the
+          // 32px field, the same arithmetic as the icon; the
+          // root's flex centering does the positioning, the line
+          // height sets the box. The baseline's select padding
+          // survives the deep merge (pinned in shell-theme.test).
+          icon: { top: 7, bottom: 7 },
+          select: { lineHeight: '18px' },
+        },
       },
       MuiAutocomplete: {
         defaultProps: { popupIcon: dropdownIconElement },
+        styleOverrides: {
+          // Same 18px line box for the Templates picker's input
+          // text. Its caret needs no positioning rule: the
+          // endAdornment is transform-centered, so in the 32px
+          // field the 22px popup button (18px icon, 2px padding)
+          // centers at 5px and the icon at 7px top and bottom
+          // (measured before the change: 9px at the 36px height).
+          input: { lineHeight: '18px' },
+        },
       },
       MuiButton: {
         variants: [

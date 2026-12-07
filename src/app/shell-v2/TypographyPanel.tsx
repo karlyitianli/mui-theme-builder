@@ -188,7 +188,7 @@ function VariantEditor({
             inputProps={{ 'aria-label': 'Font weight' }}
             onChange={(event) => patch({ fontWeight: Number(event.target.value) as FontWeight })}
             size="small"
-            sx={{ fontSize: 14, fontWeight: 500, height: 30, width: 98 }}
+            sx={{ fontSize: 14, fontWeight: 500, width: 98 }}
             value={String(row.fontWeight)}
           >
             {(weightOptions.includes(String(row.fontWeight))
@@ -217,7 +217,7 @@ function VariantEditor({
               );
             }}
             size="small"
-            sx={{ fontSize: 14, fontWeight: 500, height: 30, width: 118 }}
+            sx={{ fontSize: 14, fontWeight: 500, width: 118 }}
             value={row.textTransform ?? 'auto'}
           >
             {textTransformOptions.map((option) => (
@@ -311,7 +311,7 @@ export function TypographyPanel({ wide = false }: { wide?: boolean }) {
             }
           }}
           size="small"
-          sx={{ fontSize: 14, fontWeight: 500, height: 30 }}
+          sx={{ fontSize: 14, fontWeight: 500 }}
           value={storedFamily ?? NO_FONT_VALUE}
         >
           <MenuItem value={NO_FONT_VALUE}>System default</MenuItem>

@@ -1299,6 +1299,42 @@ describe('Shell dropdowns (Dec 5, 2026)', () => {
     }
   });
 
+  it('the select caret sits at 7px top and bottom in the 32px field (Dec 6, 2026)', () => {
+    renderShellPanel();
+    fireEvent.click(screen.getByText('Typography'));
+    const select = screen.getByRole('combobox', { name: 'Font family' });
+    const root = select.closest('.MuiOutlinedInput-root');
+    if (!root) throw new Error('outlined input root not found');
+    const icon = root.querySelector('svg.MuiSelect-icon');
+    if (!icon) throw new Error('select icon not found');
+    // jsdom has no layout, so the 7px insets, the 32px field, and
+    // the 18px line box are pinned at the rule level: the theme's
+    // MuiSelect icon override carries top and bottom 7px, the
+    // OutlinedInput root carries height and minHeight 32px, and
+    // the select slot carries the 18px line height. The visual
+    // centering is probe- and screenshot-checked (caret-probe.mjs
+    // measures the icon at top 7, bottom 7, right 7 in the 32px
+    // field, and the text line box at 7px top and bottom).
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    const chunks = css.split('}');
+    const iconRules = chunks.filter((chunk) => chunk.includes('MuiSelect-icon')).join('}');
+    expect(iconRules).toContain('top:7px');
+    expect(iconRules).toContain('bottom:7px');
+    const rootRules = chunks
+      .filter((chunk) =>
+        Array.from(root.classList).some((cls) => chunk.includes(`.${cls}`)),
+      )
+      .join('}');
+    expect(rootRules).toContain('height:32px');
+    expect(rootRules).toContain('min-height:32px');
+    const valueRules = chunks
+      .filter((chunk) => chunk.includes('MuiSelect-select'))
+      .join('}');
+    expect(valueRules).toContain('line-height:18px');
+  });
+
   it('the Font family menu opens directly under its field', { timeout: 20000 }, async () => {
     renderShellPanel();
     fireEvent.click(screen.getByText('Typography'));

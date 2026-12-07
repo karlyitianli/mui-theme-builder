@@ -523,7 +523,6 @@ function TemplatesView() {
         sx={{
           fontSize: 14,
           fontWeight: 500,
-          '& .MuiOutlinedInput-root': { height: 30 },
         }}
         value={selected}
       />
