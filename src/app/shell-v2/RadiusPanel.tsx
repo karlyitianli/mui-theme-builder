@@ -32,12 +32,18 @@ import {
 // unless their component settings carry their own border radius. The
 // frame's pill row read Sharp / Rounded / Spacious; Karl's Nov 26,
 // 2026 decision (task 5.3) renamed Spacious to Full and set the values
-// to 0px, 8px, and 99px, with Rounded the default: a fresh project
-// stores 8px (see create-default-project.ts), so the derived active
-// pill is Rounded until the user picks another preset or steps off it.
+// to 0px, 8px, and 99px, with Rounded the default: a fresh Black
+// project stores 8px (see create-default-project.ts), so the derived
+// active pill is Rounded until the user picks another preset or steps
+// off it. Karl's Dec 6, 2026 decision adds Slight at 4px between
+// Sharp and Rounded: the Default preset stores stock MUI's
+// shape.borderRadius of 4, so under Default the derived active pill
+// is Slight. Presets set the global value only; the Button and Input
+// overrides fall back to it unless stored, and Card carries its own
+// stored value (4 under Default, 12 under Black).
 
-const radiusPresets = ['Sharp', 'Rounded', 'Full'];
-const radiusPresetValues = [0, 8, 99];
+const radiusPresets = ['Sharp', 'Slight', 'Rounded', 'Full'];
+const radiusPresetValues = [0, 4, 8, 99];
 
 function formatRadius(value: CssLengthValue): string {
   return typeof value === 'number' ? `${value}px` : value;

@@ -482,6 +482,21 @@ describe('the Default preset resolves to stock MUI', () => {
     expect(runtime.typography.button.fontWeight).toBe(oracle.typography.button.fontWeight);
     expect(runtime.typography.button.letterSpacing).toBe(oracle.typography.button.letterSpacing);
     expect(runtime.shape.borderRadius).toBe(oracle.shape.borderRadius);
+    // Radius (Dec 6, 2026): stock MUI defines exactly one radius
+    // value, shape.borderRadius 4, and no per-component radius at
+    // all, so the oracle's components carry no radius-bearing
+    // overrides and the Default project's resolved radius matches
+    // the oracle exactly. One pre-existing deviation in the emitted
+    // options, not the resolved values: the builder's model always
+    // applies the card radius explicitly, so the runtime theme
+    // carries a MuiCard root borderRadius 4 (pinned in the spacing
+    // and radius test above) that stock MUI would not emit; it
+    // resolves to the same 4px, so the stored values stay as they are.
+    expect(oracle.shape.borderRadius).toBe(4);
+    expect(oracle.components?.MuiCard).toBeUndefined();
+    expect(oracle.components?.MuiButton?.styleOverrides?.root).toBeUndefined();
+    expect(oracle.components?.MuiInputBase?.styleOverrides?.root).toBeUndefined();
+    expect(runtime.components?.MuiCard?.styleOverrides?.root).toMatchObject({ borderRadius: 4 });
   });
 });
 

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { findThemePreset, type ThemeProject } from '../../domain/project';
+import { findThemePreset, type ThemePresetId, type ThemeProject } from '../../domain/project';
 import { EditorDispatchContext, EditorStateContext } from '../../state/editor-context-value';
 import { useEditorState } from '../../state/editor-hooks';
 import { createInitialEditorState, editorReducer } from '../../state/editor-reducer';
@@ -19,16 +19,17 @@ function Probe() {
   return <div data-testid="probe">{JSON.stringify({ activeMode, project })}</div>;
 }
 
-function renderPanel() {
+function renderPanel(presetId: ThemePresetId = 'black') {
   function Harness() {
     // The startup preset moved to Default (Dec 3, 2026); these panel tests
     // pin the Black project so their stored-value assertions (radius 8,
     // the shadcn baseline look) keep the exact numbers they were written
     // against. Startup behavior itself is covered in top-bar.test.tsx.
+    // A test that needs the Default project passes 'mui-default'.
     const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
       ...createInitialEditorState(),
-      activePreset: 'black' as const,
-      project: findThemePreset('black').createProject(),
+      activePreset: presetId,
+      project: findThemePreset(presetId).createProject(),
     }));
     return (
       <EditorStateContext value={state}>
@@ -333,6 +334,42 @@ describe('TokenPanel wiring (Phase 5)', () => {
     expect(probeProject().foundations?.shape?.borderRadius).toBe(0);
     fireEvent.click(screen.getByText('Rounded'));
     expect(probeProject().foundations?.shape?.borderRadius).toBe(8);
+  });
+
+  it('Slight sits between Sharp and Rounded at 4px (Dec 6, 2026)', () => {
+    renderPanel();
+    fireEvent.click(screen.getByText('Radius'));
+    // Karl's Dec 6, 2026 decision: Slight names stock MUI's 4px
+    // radius. The pills read Sharp, Slight, Rounded, Full in that
+    // order, and picking Slight sets the global radius to 4.
+    const pills = screen.getAllByRole('button', { name: /^(Sharp|Slight|Rounded|Full)$/ });
+    expect(pills.map((pill) => pill.textContent)).toEqual([
+      'Sharp',
+      'Slight',
+      'Rounded',
+      'Full',
+    ]);
+    fireEvent.click(screen.getByText('Slight'));
+    expect(probeProject().foundations?.shape?.borderRadius).toBe(4);
+    expect(screen.getAllByDisplayValue('4px').length).toBeGreaterThan(0);
+  });
+
+  it('Slight is the active radius preset under the Default theme (Dec 6, 2026)', () => {
+    renderPanel('mui-default');
+    fireEvent.click(screen.getByText('Radius'));
+    // The Default preset stores stock MUI's 4px global radius, so
+    // Slight carries the active pill styling (its background differs
+    // from an inactive pill's) before anything is clicked.
+    const slightBg = window.getComputedStyle(screen.getByText('Slight')).backgroundColor;
+    const sharpBg = window.getComputedStyle(screen.getByText('Sharp')).backgroundColor;
+    expect(slightBg).not.toBe(sharpBg);
+    expect(probeProject().foundations?.shape?.borderRadius).toBe(4);
+    // Global, Button, Card, and Input all read 4px: the overrides
+    // fall back to the global value, and Card stores 4 explicitly.
+    expect(screen.getAllByDisplayValue('4px').length).toBe(4);
+    expect(probeProject().components?.button).toBeUndefined();
+    expect(probeProject().components?.textField).toBeUndefined();
+    expect(probeProject().foundations?.shape?.cardBorderRadius).toBe(4);
   });
 
   it('a Card radius edit updates the project shape', () => {
