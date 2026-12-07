@@ -112,10 +112,13 @@ describe('OtherPanel (task 3.5)', () => {
 
 // Dec 5, 2026: the Other tab's numeric fields join the shell
 // inputs' shared treatment: the hover wash and focus active border,
-// and in the panel's wide arrangement the same 264px minimum as
-// the other tabs' stepper fields (this tab has its own field rows
-// rather than the shared Stepper, so the treatment is applied to
-// them directly).
+// and in the panel's wide arrangement the same 264px maximum with
+// flex as the other tabs' stepper fields (a flexing minimum until
+// Dec 6, 2026, then briefly a fixed 264px; the easing rows join
+// the wide arrangement the same day, inline at the breakpoint
+// instead of stacked at every width).
+// This tab has its own field rows rather than the shared Stepper,
+// so the treatment is applied to them directly.
 describe('OtherPanel shell input states and wide fields (Dec 5, 2026)', () => {
   afterEach(() => cleanup());
 
@@ -161,16 +164,49 @@ describe('OtherPanel shell input states and wide fields (Dec 5, 2026)', () => {
     expect(rules).toContain('border:1px solid #0a0a0a');
   });
 
-  it('the wide numeric field takes the 264px minimum; the narrow keeps 104px', () => {
+  it('the wide numeric field starts at a 264px maximum; the narrow keeps 104px', () => {
     renderPanelAt(500);
     const wideRules = rulesFor(fieldBox('Breakpoint md'));
-    expect(wideRules).toContain('min-width:264px');
+    expect(wideRules).toContain('width:264px');
+    expect(wideRules).toContain('max-width:264px');
+    expect(wideRules).toContain('flex:1 1 auto');
+    expect(wideRules).not.toContain('min-width:264px');
     expect(wideRules).not.toContain('width:104px');
     cleanup();
 
     renderPanelAt();
     const narrowRules = rulesFor(fieldBox('Breakpoint md'));
     expect(narrowRules).toContain('width:104px');
-    expect(narrowRules).not.toContain('min-width:264px');
+    expect(narrowRules).not.toContain('width:264px');
+  });
+
+  it('the easing rows sit inline at the breakpoint and stack below it', () => {
+    renderPanelAt(500);
+    const input = screen.getByLabelText('Easing easeInOut');
+    const label = screen.getByText('easeInOut');
+    expect(label.parentElement?.contains(input)).toBe(true);
+    cleanup();
+
+    renderPanelAt(320);
+    const stackedInput = screen.getByLabelText('Easing easeInOut');
+    const stackedLabel = screen.getByText('easeInOut');
+    expect(stackedLabel.parentElement?.contains(stackedInput)).toBe(false);
+  });
+
+  it('the wide easing field starts at a 264px maximum; the narrow spans the row', () => {
+    renderPanelAt(500);
+    const wideRules = rulesFor(fieldBox('Easing easeInOut'));
+    expect(wideRules).toContain('width:264px');
+    expect(wideRules).toContain('max-width:264px');
+    expect(wideRules).toContain('flex:1 1 auto');
+    expect(wideRules).toContain('margin-left:auto');
+    expect(wideRules).not.toContain('min-width:264px');
+    cleanup();
+
+    renderPanelAt(320);
+    const narrowRules = rulesFor(fieldBox('Easing easeInOut'));
+    expect(narrowRules).not.toContain('width:264px');
+    expect(narrowRules).not.toContain('max-width:264px');
+    expect(narrowRules).not.toContain('margin-left:auto');
   });
 });

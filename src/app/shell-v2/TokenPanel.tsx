@@ -975,13 +975,17 @@ function ColorSection({
 // layouts follow the panel's width like the color rows' (Karl,
 // Dec 5, 2026): stacked below the breakpoint (label line, then the
 // field spanning the row), and inline at or above it, where the
-// field drops its old fixed 78px box for a 264px minimum, the
-// color rows' full input span (the 228px field, the 4px margin,
-// and the 32px palette button), right-aligned and flexing with
-// the row. The label truncates like the color rows' labels, which
-// the wide field's minimum needs: at widths just past the
-// breakpoint the longest label and the 264px field together exceed
-// the row, and the label ellipsizes instead of overflowing.
+// field takes the color rows' full input span as a 264px maximum
+// (the 228px field, the 4px margin, and the 32px palette button):
+// it starts at 264px, right-aligned by an auto margin, so its
+// left edge sits on the color rows' input left edge, and it
+// shrinks below 264px when the panel narrows instead of forcing
+// the label to truncate (Karl, Dec 6, 2026: a maximum with flex,
+// not the fixed 264px this row briefly carried). The label
+// truncates like the color rows' labels, which the wide field
+// still needs at the tightest widths: at the breakpoint the
+// longest label and the field together exceed the row, and the
+// label ellipsizes instead of overflowing.
 function OpacityRow({
   label,
   opacityKey,
@@ -1044,15 +1048,21 @@ function OpacityRow({
         '&:focus-within': { border: shellActiveBorderForMode(activeMode) },
         ...(stacked
           ? { flex: 1 }
-          // The 8px gap between label and field (Karl, Dec 6, 2026):
-          // the color rows read it as leftover space (their field is
-          // capped at 228px, so the auto margin holds the rest), but
-          // this field has no cap and its flex-grow absorbs all free
-          // space, so ml: 'auto' collapsed to zero and the label ran
-          // straight into the field. A fixed margin is not absorbed
-          // by flex-grow, so the gap holds at every width while the
-          // field still flexes to fill the row.
-          : { flex: '1 1 auto', minWidth: 264, ml: 1 }),
+          // A 264px maximum with flex (Karl, Dec 6, 2026): the
+          // field starts at 264px, the color rows' full input
+          // span, right-aligned by an auto margin, so its left
+          // edge sits on the color rows' input left edge; it
+          // shrinks below 264px when the panel narrows instead
+          // of forcing the label to truncate. The width is the
+          // flex base and the maximum caps the grow, the color
+          // field's own shape (its 228px width and cap). The
+          // auto margin is the color rows' own treatment; it
+          // replaces item 42's fixed 8px margin, which cannot
+          // coexist with a right-aligned left edge under
+          // variable-length labels. The gap is now the same
+          // leftover-space gap the color rows have, and the label
+          // truncates before it can run into the field.
+          : { flex: '1 1 auto', width: 264, maxWidth: 264, ml: 'auto' }),
       }}
     >
       <InputBase

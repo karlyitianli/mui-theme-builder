@@ -77,9 +77,10 @@ interface NumberFieldRowProps {
   suffix?: string;
   value: number;
   // The panel's wide arrangement (Karl, Dec 5, 2026): the field
-  // drops its fixed 104px width and flexes with its row at the
-  // shell inputs' shared 264px minimum, like the Stepper boxes in
-  // the other tabs.
+  // drops its fixed 104px width for the shell inputs' shared
+  // 264px maximum with flex, right-aligned like the Stepper
+  // boxes in the other tabs (a flexing minimum until Dec 6,
+  // 2026, then briefly a fixed 264px).
   wide?: boolean;
 }
 
@@ -127,7 +128,7 @@ function NumberFieldRow({
           '&:hover': { bgcolor: 'action.hover' },
           '&:focus-within': { border: shellActiveBorderForMode(mode) },
           ...(wide
-            ? { flex: '1 1 auto', minWidth: 264 }
+            ? { flex: '1 1 auto', width: 264, maxWidth: 264 }
             : { flexShrink: 0, width: 104 }),
         }}
       >
@@ -161,9 +162,15 @@ interface EasingFieldRowProps {
   mode: PreviewMode;
   onCommit: (value: string) => void;
   value: string;
+  // The panel's wide arrangement (Karl, Dec 6, 2026): inline
+  // like the number rows (label and field on one line, the field
+  // a 264px maximum with flex at the right edge), instead of the
+  // stacked label-over-field shape this row used at every width
+  // until then. Below the breakpoint it keeps the stacked shape.
+  wide?: boolean;
 }
 
-function EasingFieldRow({ ariaLabel, label, mode, onCommit, value }: EasingFieldRowProps) {
+function EasingFieldRow({ ariaLabel, label, mode, onCommit, value, wide = false }: EasingFieldRowProps) {
   const commit = (event: FocusEvent<HTMLInputElement>) => {
     const next = event.target.value.trim();
     if (next !== '') {
@@ -176,32 +183,48 @@ function EasingFieldRow({ ariaLabel, label, mode, onCommit, value }: EasingField
     if (event.key === 'Enter') event.currentTarget.blur();
   };
 
+  const field = (
+    <Box
+      sx={{
+        alignItems: 'center',
+        bgcolor: 'background.paper',
+        border: shellBorderForMode(mode),
+        borderRadius: '6px',
+        display: 'flex',
+        height: 30,
+        px: 1,
+        '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-within': { border: shellActiveBorderForMode(mode) },
+        ...(wide ? { flex: '1 1 auto', width: 264, maxWidth: 264, ml: 'auto' } : {}),
+      }}
+    >
+      <InputBase
+        key={value}
+        defaultValue={value}
+        fullWidth
+        inputProps={{ 'aria-label': ariaLabel }}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        sx={{ fontSize: 13, fontWeight: 500, lineHeight: '20px', '& input': { p: 0 } }}
+      />
+    </Box>
+  );
+
+  if (wide) {
+    return (
+      <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
+        <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{label}</Typography>
+        {field}
+      </Box>
+    );
+  }
+
   return (
     <Stack spacing={0.75}>
-      <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{label}</Typography>
-      <Box
-        sx={{
-          alignItems: 'center',
-          bgcolor: 'background.paper',
-          border: shellBorderForMode(mode),
-          borderRadius: '6px',
-          display: 'flex',
-          height: 30,
-          px: 1,
-          '&:hover': { bgcolor: 'action.hover' },
-          '&:focus-within': { border: shellActiveBorderForMode(mode) },
-        }}
-      >
-        <InputBase
-          key={value}
-          defaultValue={value}
-          fullWidth
-          inputProps={{ 'aria-label': ariaLabel }}
-          onBlur={commit}
-          onKeyDown={onKeyDown}
-          sx={{ fontSize: 13, fontWeight: 500, lineHeight: '20px', '& input': { p: 0 } }}
-        />
+      <Box sx={{ alignItems: 'center', display: 'flex' }}>
+        <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{label}</Typography>
       </Box>
+      {field}
     </Stack>
   );
 }
@@ -257,6 +280,7 @@ export function OtherPanel({ wide = false }: { wide?: boolean }) {
           mode={activeMode}
           onCommit={(value) => dispatch({ type: 'set-transition-easing', key, value })}
           value={easing[key]}
+          wide={wide}
         />
       ))}
       <Divider />

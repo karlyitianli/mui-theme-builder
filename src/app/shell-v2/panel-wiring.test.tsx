@@ -1023,19 +1023,40 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     expect(labelLine('action.hoverOpacity').contains(inlineInput)).toBe(true);
   });
 
-  it('the wide opacity field takes the 264px minimum of the color rows input span', () => {
+  it('the wide opacity field starts at a 264px maximum, right-aligned like the color rows input span', () => {
     renderPanelAt(500);
     const rules = rulesFor(fieldBox('action.hoverOpacity'));
-    expect(rules).toContain('min-width:264px');
+    expect(rules).toContain('width:264px');
+    expect(rules).toContain('max-width:264px');
     expect(rules).toContain('flex:1 1 auto');
+    expect(rules).toContain('margin-left:auto');
+    expect(rules).not.toContain('min-width:264px');
     expect(rules).not.toContain('width:78px');
     cleanup();
 
-    // Stacked, the field spans the row instead: no 264px minimum.
+    // Stacked, the field spans the row instead: no 264px maximum.
     renderPanelAt(320);
     const stackedRules = rulesFor(fieldBox('action.hoverOpacity'));
-    expect(stackedRules).not.toContain('min-width:264px');
+    expect(stackedRules).not.toContain('width:264px');
+    expect(stackedRules).not.toContain('max-width:264px');
     expect(stackedRules).toContain('flex:1');
+  });
+
+  it('the wide opacity fields left edges align with the color rows inputs (Karl, Dec 6, 2026)', () => {
+    renderPanelAt(500);
+    // Both spans are 264px, right-aligned by an auto margin: the
+    // opacity field starts at a 264px maximum, and the color field
+    // is its 228px cap plus the 32px palette button and the
+    // button's 4px margin, so the two left edges sit at the same x.
+    const opacityRules = rulesFor(fieldBox('action.hoverOpacity'));
+    expect(opacityRules).toContain('width:264px');
+    expect(opacityRules).toContain('max-width:264px');
+    expect(opacityRules).toContain('margin-left:auto');
+    const colorRules = rulesFor(fieldBox('action.active'));
+    expect(colorRules).toContain('width:228px');
+    expect(colorRules).toContain('max-width:228px');
+    const buttonRules = rulesFor(screen.getByLabelText('Browse MUI palette for action.active'));
+    expect(buttonRules).toContain('margin-left:4px');
   });
 
   it('the opacity values are left-aligned like the color inputs (Karl, Dec 6, 2026)', () => {
@@ -1055,20 +1076,24 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     expect(boxRules).toContain('padding-right:8px');
   });
 
-  it('the inline opacity field keeps an 8px gap from its label (Karl, Dec 6, 2026)', () => {
+  it('the inline opacity field keeps clear of its label (Karl, Dec 6, 2026)', () => {
     renderPanelAt(500);
-    // Karl had the label run straight into the field: the uncapped
-    // flex-grow field absorbed all free space, so the auto margin
-    // collapsed to zero. A fixed 8px left margin holds the gap at
-    // every width while the field still flexes; the stacked layout
-    // has no adjacent label and field, so it carries no such margin.
+    // Item 42 fixed this with a fixed 8px left margin; the fixed
+    // 264px width replaces it with the color rows' own treatment,
+    // an auto margin, because a fixed margin and a right-aligned
+    // left edge cannot both hold under variable-length labels.
+    // The gap is now the same leftover-space gap the color rows
+    // have, and the label truncates before it can run into the
+    // field; the stacked layout has no adjacent label and field,
+    // so it carries no such margin.
     const rules = rulesFor(fieldBox('action.hoverOpacity'));
-    expect(rules).toContain('margin-left:8px');
+    expect(rules).toContain('margin-left:auto');
+    expect(rules).not.toContain('margin-left:8px');
     cleanup();
 
     renderPanelAt(320);
     const stackedRules = rulesFor(fieldBox('action.hoverOpacity'));
-    expect(stackedRules).not.toContain('margin-left:8px');
+    expect(stackedRules).not.toContain('margin-left:auto');
   });
 
   it('the Action labels truncate like the standard rows labels (Dec 5, 2026)', () => {
@@ -1082,15 +1107,26 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     expect(label).toHaveAttribute('title', 'action.disabledBackground');
   });
 
-  it('the other tabs stepper fields take the 264px minimum when the panel is wide', () => {
+  it('the other tabs stepper fields start at a 264px maximum when the panel is wide', () => {
     renderPanelAt(500);
     fireEvent.click(screen.getByText('Radius'));
     const input = screen.getByLabelText('Global border radius');
     const box = input.parentElement?.parentElement;
     if (!box) throw new Error('stepper box not found');
     const rules = rulesFor(box);
-    expect(rules).toContain('min-width:264px');
+    expect(rules).toContain('width:100%');
+    expect(rules).not.toContain('width:264px');
+    expect(rules).not.toContain('min-width:264px');
     expect(rules).not.toContain('width:98px');
+    // The row's wrapper carries the flex and the 264px maximum,
+    // so the stepper's left edge sits on the color rows' input
+    // left edge; the box fills the wrapper.
+    const wrapper = box.parentElement;
+    if (!wrapper) throw new Error('stepper wrapper not found');
+    const wrapperRules = rulesFor(wrapper);
+    expect(wrapperRules).toContain('max-width:264px');
+    expect(wrapperRules).toContain('flex:1 1 auto');
+    expect(wrapperRules).toContain('margin-left:auto');
   });
 
   it('the other tabs stepper fields keep their 98px box below the breakpoint', () => {

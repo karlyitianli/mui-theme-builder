@@ -221,14 +221,18 @@ describe('Shell input states (Stepper and SearchBox)', () => {
     expectSharedStates(box, '#0a0a0a');
   });
 
-  it('the wide stepper drops the 98px width for the 264px minimum', () => {
+  it('the wide stepper fills its row wrapper instead of the 98px box', () => {
     render(
       <ThemeProvider theme={createTheme()}>
         <Stepper label="Base font size" mode="light" onCommit={() => undefined} value="14 px" wide />
       </ThemeProvider>,
     );
     const rules = rulesFor(stepperBox());
-    expect(rules).toContain('min-width:264px');
+    // The 264px maximum lives on the row's wrapper (pinned in
+    // panel-wiring); the box itself just fills it.
+    expect(rules).toContain('width:100%');
+    expect(rules).not.toContain('width:264px');
+    expect(rules).not.toContain('min-width:264px');
     expect(rules).not.toContain('width:98px');
   });
 

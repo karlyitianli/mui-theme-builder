@@ -113,12 +113,15 @@ interface StepperProps {
   // invalid entry reverts to it.
   value: string;
   // The panel's wide arrangement (at or above the Color rows'
-  // breakpoint): the box drops its fixed 98px width and flexes with
-  // its row at a 264px minimum, the Color rows' full input span
-  // (Karl, Dec 5, 2026; corrected to the measured 264px on Dec 6,
-  // 2026: the 228px field, the 4px margin, and the 32px palette
-  // button). Below the breakpoint the box keeps the
-  // fixed width the frames draw.
+  // breakpoint): the box drops its fixed 98px width and fills
+  // its row's wrapper at width 100 percent; the wrapper carries
+  // the flex and the 264px maximum, the Color rows' full input
+  // span (Karl, Dec 5, 2026; corrected to the measured 264px on
+  // Dec 6, 2026: the 228px field, the 4px margin, and the 32px
+  // palette button; a flexing minimum until Dec 6, 2026, then
+  // briefly a fixed 264px, now a maximum with flex so the box
+  // shrinks instead of forcing its label to truncate). Below the
+  // breakpoint the box keeps the fixed width the frames draw.
   wide?: boolean;
   // The field's name, carried onto the input as its aria-label.
   label?: string;
@@ -200,7 +203,7 @@ export function Stepper({ kind = 'decimal', label, mode, onCommit, value, wide =
         '&:hover': { bgcolor: 'action.hover' },
         '&:focus-within': { border: shellActiveBorderForMode(mode) },
         ...(wide
-          ? { minWidth: 264, width: '100%' }
+          ? { width: '100%' }
           : { flexShrink: 0, width: 98 }),
       }}
     >
@@ -253,9 +256,12 @@ interface StepperRowProps {
   value: string;
   onCommit?: (value: number) => void;
   // The panel's wide arrangement: the field's wrapper flexes with
-  // the row (a 16px gap after the label) so the Stepper can take
-  // its 264px minimum and grow, instead of sitting at the right
-  // edge in its fixed 98px box.
+  // the row at a 264px maximum (Karl, Dec 6, 2026), right-aligned
+  // by an auto margin, so the Stepper's left edge sits on the
+  // color rows' input left edge; the wrapper shrinks below the
+  // maximum when the panel narrows instead of forcing the label
+  // to truncate. The wrapper is the plain auto margin in the
+  // narrow layout, as before.
   wide?: boolean;
 }
 
@@ -265,7 +271,7 @@ export function StepperRow({ kind, label, mode, onCommit, value, wide = false }:
   return (
     <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
       <SectionLabel>{label}</SectionLabel>
-      <Box sx={wide ? { flex: '1 1 auto', ml: 2 } : { ml: 'auto' }}>
+      <Box sx={wide ? { flex: '1 1 auto', maxWidth: 264, ml: 'auto' } : { ml: 'auto' }}>
         <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} wide={wide} />
       </Box>
     </Box>
@@ -278,7 +284,7 @@ export function ComponentStepperRow({ kind, label, mode, onCommit, value, wide =
   return (
     <Box sx={{ alignItems: 'center', display: 'flex', height: 30 }}>
       <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{label}</Typography>
-      <Box sx={wide ? { flex: '1 1 auto', ml: 2 } : { ml: 'auto' }}>
+      <Box sx={wide ? { flex: '1 1 auto', maxWidth: 264, ml: 'auto' } : { ml: 'auto' }}>
         <Stepper kind={kind} label={label} mode={mode} onCommit={onCommit} value={value} wide={wide} />
       </Box>
     </Box>
