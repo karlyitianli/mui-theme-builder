@@ -1023,18 +1023,18 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     expect(labelLine('action.hoverOpacity').contains(inlineInput)).toBe(true);
   });
 
-  it('the wide opacity field takes the 268px minimum of the color rows input span', () => {
+  it('the wide opacity field takes the 264px minimum of the color rows input span', () => {
     renderPanelAt(500);
     const rules = rulesFor(fieldBox('action.hoverOpacity'));
-    expect(rules).toContain('min-width:268px');
+    expect(rules).toContain('min-width:264px');
     expect(rules).toContain('flex:1 1 auto');
     expect(rules).not.toContain('width:78px');
     cleanup();
 
-    // Stacked, the field spans the row instead: no 268px minimum.
+    // Stacked, the field spans the row instead: no 264px minimum.
     renderPanelAt(320);
     const stackedRules = rulesFor(fieldBox('action.hoverOpacity'));
-    expect(stackedRules).not.toContain('min-width:268px');
+    expect(stackedRules).not.toContain('min-width:264px');
     expect(stackedRules).toContain('flex:1');
   });
 
@@ -1082,14 +1082,14 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     expect(label).toHaveAttribute('title', 'action.disabledBackground');
   });
 
-  it('the other tabs stepper fields take the 268px minimum when the panel is wide', () => {
+  it('the other tabs stepper fields take the 264px minimum when the panel is wide', () => {
     renderPanelAt(500);
     fireEvent.click(screen.getByText('Radius'));
     const input = screen.getByLabelText('Global border radius');
     const box = input.parentElement?.parentElement;
     if (!box) throw new Error('stepper box not found');
     const rules = rulesFor(box);
-    expect(rules).toContain('min-width:268px');
+    expect(rules).toContain('min-width:264px');
     expect(rules).not.toContain('width:98px');
   });
 
@@ -1101,7 +1101,7 @@ describe('TokenPanel responsive color rows (Dec 4, 2026)', () => {
     if (!box) throw new Error('stepper box not found');
     const rules = rulesFor(box);
     expect(rules).toContain('width:98px');
-    expect(rules).not.toContain('min-width:268px');
+    expect(rules).not.toContain('min-width:264px');
   });
 });
 

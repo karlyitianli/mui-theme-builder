@@ -112,7 +112,7 @@ describe('OtherPanel (task 3.5)', () => {
 
 // Dec 5, 2026: the Other tab's numeric fields join the shell
 // inputs' shared treatment: the hover wash and focus active border,
-// and in the panel's wide arrangement the same 268px minimum as
+// and in the panel's wide arrangement the same 264px minimum as
 // the other tabs' stepper fields (this tab has its own field rows
 // rather than the shared Stepper, so the treatment is applied to
 // them directly).
@@ -161,16 +161,16 @@ describe('OtherPanel shell input states and wide fields (Dec 5, 2026)', () => {
     expect(rules).toContain('border:1px solid #0a0a0a');
   });
 
-  it('the wide numeric field takes the 268px minimum; the narrow keeps 104px', () => {
+  it('the wide numeric field takes the 264px minimum; the narrow keeps 104px', () => {
     renderPanelAt(500);
     const wideRules = rulesFor(fieldBox('Breakpoint md'));
-    expect(wideRules).toContain('min-width:268px');
+    expect(wideRules).toContain('min-width:264px');
     expect(wideRules).not.toContain('width:104px');
     cleanup();
 
     renderPanelAt();
     const narrowRules = rulesFor(fieldBox('Breakpoint md'));
     expect(narrowRules).toContain('width:104px');
-    expect(narrowRules).not.toContain('min-width:268px');
+    expect(narrowRules).not.toContain('min-width:264px');
   });
 });

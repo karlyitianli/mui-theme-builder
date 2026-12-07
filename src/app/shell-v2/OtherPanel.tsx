@@ -78,7 +78,7 @@ interface NumberFieldRowProps {
   value: number;
   // The panel's wide arrangement (Karl, Dec 5, 2026): the field
   // drops its fixed 104px width and flexes with its row at the
-  // shell inputs' shared 268px minimum, like the Stepper boxes in
+  // shell inputs' shared 264px minimum, like the Stepper boxes in
   // the other tabs.
   wide?: boolean;
 }
@@ -127,7 +127,7 @@ function NumberFieldRow({
           '&:hover': { bgcolor: 'action.hover' },
           '&:focus-within': { border: shellActiveBorderForMode(mode) },
           ...(wide
-            ? { flex: '1 1 auto', minWidth: 268 }
+            ? { flex: '1 1 auto', minWidth: 264 }
             : { flexShrink: 0, width: 104 }),
         }}
       >

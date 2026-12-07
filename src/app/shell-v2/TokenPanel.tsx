@@ -975,13 +975,13 @@ function ColorSection({
 // layouts follow the panel's width like the color rows' (Karl,
 // Dec 5, 2026): stacked below the breakpoint (label line, then the
 // field spanning the row), and inline at or above it, where the
-// field drops its old fixed 78px box for a 268px minimum, the
-// color rows' full input span (the 228px field, the 8px gap, and
-// the 32px palette button), right-aligned and flexing with the
-// row. The label truncates like the color rows' labels, which the
-// wide field's minimum needs: at widths just past the breakpoint
-// the longest label and the 268px field together exceed the row,
-// and the label ellipsizes instead of overflowing.
+// field drops its old fixed 78px box for a 264px minimum, the
+// color rows' full input span (the 228px field, the 4px margin,
+// and the 32px palette button), right-aligned and flexing with
+// the row. The label truncates like the color rows' labels, which
+// the wide field's minimum needs: at widths just past the
+// breakpoint the longest label and the 264px field together exceed
+// the row, and the label ellipsizes instead of overflowing.
 function OpacityRow({
   label,
   opacityKey,
@@ -1052,7 +1052,7 @@ function OpacityRow({
           // straight into the field. A fixed margin is not absorbed
           // by flex-grow, so the gap holds at every width while the
           // field still flexes to fill the row.
-          : { flex: '1 1 auto', minWidth: 268, ml: 1 }),
+          : { flex: '1 1 auto', minWidth: 264, ml: 1 }),
       }}
     >
       <InputBase

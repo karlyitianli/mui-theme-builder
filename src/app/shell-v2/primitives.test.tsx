@@ -221,21 +221,21 @@ describe('Shell input states (Stepper and SearchBox)', () => {
     expectSharedStates(box, '#0a0a0a');
   });
 
-  it('the wide stepper drops the 98px width for the 268px minimum', () => {
+  it('the wide stepper drops the 98px width for the 264px minimum', () => {
     render(
       <ThemeProvider theme={createTheme()}>
         <Stepper label="Base font size" mode="light" onCommit={() => undefined} value="14 px" wide />
       </ThemeProvider>,
     );
     const rules = rulesFor(stepperBox());
-    expect(rules).toContain('min-width:268px');
+    expect(rules).toContain('min-width:264px');
     expect(rules).not.toContain('width:98px');
   });
 
-  it('the narrow stepper keeps the 98px width and no 268px minimum', () => {
+  it('the narrow stepper keeps the 98px width and no 264px minimum', () => {
     renderStepper('light');
     const rules = rulesFor(stepperBox());
     expect(rules).toContain('width:98px');
-    expect(rules).not.toContain('min-width:268px');
+    expect(rules).not.toContain('min-width:264px');
   });
 });

@@ -114,8 +114,10 @@ interface StepperProps {
   value: string;
   // The panel's wide arrangement (at or above the Color rows'
   // breakpoint): the box drops its fixed 98px width and flexes with
-  // its row at a 268px minimum, the Color rows' full input span
-  // (Karl, Dec 5, 2026). Below the breakpoint the box keeps the
+  // its row at a 264px minimum, the Color rows' full input span
+  // (Karl, Dec 5, 2026; corrected to the measured 264px on Dec 6,
+  // 2026: the 228px field, the 4px margin, and the 32px palette
+  // button). Below the breakpoint the box keeps the
   // fixed width the frames draw.
   wide?: boolean;
   // The field's name, carried onto the input as its aria-label.
@@ -198,7 +200,7 @@ export function Stepper({ kind = 'decimal', label, mode, onCommit, value, wide =
         '&:hover': { bgcolor: 'action.hover' },
         '&:focus-within': { border: shellActiveBorderForMode(mode) },
         ...(wide
-          ? { minWidth: 268, width: '100%' }
+          ? { minWidth: 264, width: '100%' }
           : { flexShrink: 0, width: 98 }),
       }}
     >
@@ -252,7 +254,7 @@ interface StepperRowProps {
   onCommit?: (value: number) => void;
   // The panel's wide arrangement: the field's wrapper flexes with
   // the row (a 16px gap after the label) so the Stepper can take
-  // its 268px minimum and grow, instead of sitting at the right
+  // its 264px minimum and grow, instead of sitting at the right
   // edge in its fixed 98px box.
   wide?: boolean;
 }
