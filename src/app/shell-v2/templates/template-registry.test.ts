@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { DashboardTemplate } from './DashboardTemplate';
-import { MarketingPageTemplate } from './MarketingPageTemplate';
+import {
+  LazyDashboardTemplate,
+  LazyMarketingPageTemplate,
+} from './templates-lazy';
 import { DEFAULT_TEMPLATE_ID, TEMPLATE_ENTRIES } from './template-registry';
 
 // Task 2.6: the registry is the picker's source of truth, so its
@@ -25,13 +27,15 @@ describe('template registry (task 2.6)', () => {
       (entry) => entry.id === DEFAULT_TEMPLATE_ID,
     );
     expect(dashboard?.name).toBe('Dashboard');
-    expect(dashboard?.component).toBe(DashboardTemplate);
+    expect(dashboard?.component).toBe(LazyDashboardTemplate);
     // The Marketing page port (task 2.3 follow-up) wires the second
-    // entry; the other six stay unbuilt.
+    // entry; the other six stay unbuilt. Both built entries are the
+    // lazy components (task 9.1), not the static wrappers, so the
+    // template code stays out of the main chunk.
     expect(
       TEMPLATE_ENTRIES.find((entry) => entry.id === 'marketing-page')
         ?.component,
-    ).toBe(MarketingPageTemplate);
+    ).toBe(LazyMarketingPageTemplate);
     for (const entry of TEMPLATE_ENTRIES) {
       if (entry.id !== DEFAULT_TEMPLATE_ID && entry.id !== 'marketing-page') {
         expect(entry.component).toBeUndefined();

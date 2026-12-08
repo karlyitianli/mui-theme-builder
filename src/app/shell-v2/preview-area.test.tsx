@@ -89,16 +89,21 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.getByText('Text Field')).toBeInTheDocument();
   });
 
-  it('shows the template picker with Dashboard selected by default and the dashboard rendered beneath it', { timeout: 20000 }, () => {
+  it('shows the template picker with Dashboard selected by default and the dashboard rendered beneath it', { timeout: 30000 }, async () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     // Dashboard is the default selection in the typeahead picker, and
     // the ported template (task 2.3) renders beneath the picker; its
     // side menu plan card is the marker these picker tests read.
+    // The entry is lazy (task 9.1), so the marker arrives after the
+    // chunk loads. The findBy budget is 15s: the item 41 lesson was
+    // 10s, and the first full gate run timed out a 10s marketing
+    // await under load while the file passed in isolation, so the
+    // budget carries that extra headroom.
     expect(screen.getByRole('combobox', { name: 'Template' })).toHaveValue(
       'Dashboard',
     );
-    expect(screen.getByText('Plan about to expire')).toBeInTheDocument();
+    await screen.findByText('Plan about to expire', {}, { timeout: 15_000 });
     // The stub cards are gone (task 2.5): no "Not built yet" copy and
     // none of the other stub titles as cards. (The picker lists the
     // templates only inside its dropdown options, checked below.)
@@ -133,7 +138,7 @@ describe('PreviewArea (Phase 3)', () => {
     }
   });
 
-  it('selects Marketing page from the picker and renders it beneath, Dashboard gone', { timeout: 20000 }, () => {
+  it('selects Marketing page from the picker and renders it beneath, Dashboard gone', { timeout: 30000 }, async () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     const input = screen.getByRole('combobox', { name: 'Template' });
@@ -147,9 +152,15 @@ describe('PreviewArea (Phase 3)', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(input).toHaveValue('Marketing page');
-    expect(
-      screen.getByText('Trusted by the best companies'),
-    ).toBeInTheDocument();
+    // The entry is lazy (task 9.1): the 15s findBy budget is the
+    // item 41 lesson plus headroom, the first full gate run timed
+    // out this await at 10s under load while the file passed in
+    // isolation.
+    await screen.findByText(
+      'Trusted by the best companies',
+      {},
+      { timeout: 15_000 },
+    );
     expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
   });
 
@@ -178,9 +189,14 @@ describe('PreviewArea (Phase 3)', () => {
     ]);
   });
 
-  it('cannot select a coming soon template, and blurring restores the selected name', { timeout: 20000 }, () => {
+  it('cannot select a coming soon template, and blurring restores the selected name', { timeout: 30000 }, async () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
+    // The Dashboard entry is lazy (task 9.1): wait for its chunk
+    // before reading its content, with the 15s findBy budget from
+    // the item 41 lesson plus the headroom the first gate run
+    // showed it needs under load.
+    await screen.findByText('Plan about to expire', {}, { timeout: 15_000 });
     const input = screen.getByRole('combobox', { name: 'Template' });
     // Filter down to a single coming soon option and try to commit
     // it with the keyboard: MUI's Enter handling refuses a disabled

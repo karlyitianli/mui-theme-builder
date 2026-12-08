@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
@@ -40,6 +40,7 @@ import {
   TEMPLATE_ENTRIES,
   type TemplateEntry,
 } from './templates/template-registry';
+import { TemplateSkeleton } from './templates/templates-lazy';
 import { ResetProjectDialog } from './reset-project-dialog';
 import { useProjectReset } from './use-project-reset';
 
@@ -490,7 +491,10 @@ function ComponentsView() {
 // (the PreviewCard pattern). Templates without a component yet are
 // listed with a [coming soon] suffix and disabled. Dashboard is the
 // default selection; its registry entry renders the ported MUI
-// Dashboard template (task 2.3, Dec 3, 2026).
+// Dashboard template (task 2.3, Dec 3, 2026). The entries are lazy
+// (task 9.1): the selected template loads behind the Suspense
+// boundary below, which shows the full-area skeleton while its chunk
+// fetches.
 //
 // Karl replaced the picker's original Select with a typeahead
 // Autocomplete later on Dec 3, 2026: full width instead of the
@@ -551,7 +555,9 @@ function TemplatesView() {
         <Box sx={{ mt: 1.5 }}>
           <PreviewBoundary>
             <PreviewProvider mode={activeMode} project={project}>
-              <SelectedTemplate />
+              <Suspense fallback={<TemplateSkeleton />}>
+                <SelectedTemplate />
+              </Suspense>
             </PreviewProvider>
           </PreviewBoundary>
         </Box>

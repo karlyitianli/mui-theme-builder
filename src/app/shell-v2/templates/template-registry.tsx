@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react';
 
-import { DashboardTemplate } from './DashboardTemplate';
-import { MarketingPageTemplate } from './MarketingPageTemplate';
+import {
+  LazyDashboardTemplate,
+  LazyMarketingPageTemplate,
+} from './templates-lazy';
 
 // The Templates tab's registry (task 2.6): MUI's free templates in
 // the order the mui.com templates page lists them
@@ -10,6 +12,11 @@ import { MarketingPageTemplate } from './MarketingPageTemplate';
 // without one is listed as coming soon and cannot be selected.
 // Adding a template is one new entry plus its component; the picker
 // and the render area need no changes.
+//
+// The built entries point at the lazy components (task 9.1), so the
+// template code loads on demand instead of riding in the main chunk;
+// the Suspense boundary at the Templates render site shows the
+// full-area skeleton while a chunk loads.
 export interface TemplateEntry {
   component?: ComponentType;
   id: string;
@@ -17,8 +24,8 @@ export interface TemplateEntry {
 }
 
 export const TEMPLATE_ENTRIES: TemplateEntry[] = [
-  { id: 'dashboard', name: 'Dashboard', component: DashboardTemplate },
-  { id: 'marketing-page', name: 'Marketing page', component: MarketingPageTemplate },
+  { id: 'dashboard', name: 'Dashboard', component: LazyDashboardTemplate },
+  { id: 'marketing-page', name: 'Marketing page', component: LazyMarketingPageTemplate },
   { id: 'checkout', name: 'Checkout' },
   { id: 'sign-in', name: 'Sign-in' },
   { id: 'sign-in-side', name: 'Sign-in side' },
