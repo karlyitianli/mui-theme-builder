@@ -372,6 +372,25 @@ describe('TokenPanel wiring (Phase 5)', () => {
     expect(probeProject().foundations?.shape?.cardBorderRadius).toBe(4);
   });
 
+  it('None is the active shadow preset under the Default theme (Dec 7, 2026)', () => {
+    renderPanel('mui-default');
+    fireEvent.click(screen.getByText('Shadows'));
+    // Karl's Dec 7, 2026 decision: MUI defines no global elevation
+    // and no preset, so the Default theme stores the None set and the
+    // None pill carries the active styling (its background differs
+    // from an inactive pill's) before anything is clicked.
+    const noneBg = window.getComputedStyle(screen.getByText('None')).backgroundColor;
+    const subtleBg = window.getComputedStyle(screen.getByText('Subtle')).backgroundColor;
+    expect(noneBg).not.toBe(subtleBg);
+    expect(probeProject().foundations?.shadows).toEqual({
+      global: 0,
+      button: 2,
+      card: 1,
+      input: 0,
+      menu: 8,
+    });
+  });
+
   it('a Card radius edit updates the project shape', () => {
     renderPanel();
     fireEvent.click(screen.getByText('Radius'));

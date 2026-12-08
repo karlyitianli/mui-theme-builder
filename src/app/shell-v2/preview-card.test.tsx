@@ -8,20 +8,25 @@ import type { EditorState } from '../../state/editor-state.types';
 import { defaultProjectFixture } from '../../fixtures/theme-project.fixtures';
 import { PreviewArea } from './PreviewArea';
 
-// The card half of Karl's insulation rule (Nov 25, 2026): the
-// containing cards are preview content, so a real MuiCard inside the
-// preview provider takes its surface, elevation, and radius from the
-// edited theme, while layout spacing (the grid gap between cards, the
-// card's internal padding) stays on the shell's fixed scale. The
-// project below is chosen to discriminate: its spacing base is 4px, so
-// any spacing unit resolved inside the preview provider would come
-// out at the 4px scale instead of the shell's 8px one.
+// The card half of Karl's insulation rule (Nov 25, 2026, as
+// redefined Dec 7, 2026, item 48): the containing cards are app
+// shell, so they render outside the preview provider and no token
+// edit can restyle them: elevation 0, the shell's 6px radius, and
+// titles pinned to the shell ink and Inter, while only the demo area
+// inside takes the project theme. The project below is chosen to
+// discriminate on every axis: its spacing base is 4px, so any
+// spacing unit resolved inside the preview provider would come out
+// at the 4px scale instead of the shell's 8px one; its card radius
+// is 20px and its card elevation 5, so a container following the
+// theme would read both; its text token is red and its font is
+// Georgia, so a title following the theme would read both.
 const cardProject: ThemeProject = {
   ...defaultProjectFixture,
   colorSchemes: {
     light: {
       palette: {
         background: { default: '#654321', paper: '#123456' },
+        text: { primary: '#ff0000' },
       },
     },
     dark: {},
@@ -31,6 +36,10 @@ const cardProject: ThemeProject = {
     spacing: 4,
     shape: { cardBorderRadius: 20 },
     shadows: { global: 2, button: 2, card: 5, input: 0 },
+    typography: {
+      ...defaultProjectFixture.foundations?.typography,
+      font: { family: 'Georgia', weights: [400, 500, 600, 700], fallback: ['serif'] },
+    },
   },
 };
 
@@ -64,7 +73,7 @@ function rulesFor(element: Element): string {
 describe('Preview cards (insulation split)', () => {
   afterEach(() => cleanup());
 
-  it('renders the containing card as a MuiCard under the project theme', { timeout: 20000 }, () => {
+  it('renders the containing card as shell, immune to project tokens', { timeout: 20000 }, () => {
     const state: EditorState = { ...createInitialEditorState(), project: cardProject };
     renderPreviewArea(state);
 
@@ -72,20 +81,40 @@ describe('Preview cards (insulation split)', () => {
     const card = title.closest('.MuiCard-root');
     expect(card).not.toBeNull();
 
-    // Elevation 5 and the 20px card radius come from the project's
-    // foundation defaults for MuiCard (Phase 5 model homes).
-    expect(card?.className).toContain('MuiPaper-elevation5');
-    expect(card).toHaveStyle({ borderRadius: '20px' });
+    // Elevation 0 and the shell's 6px radius, not the project's
+    // card elevation 5 and 20px card radius (item 48 reverses the
+    // Nov 25, 2026 rule that had the container taking both from
+    // the edited theme).
+    expect(card?.className).toContain('MuiPaper-elevation0');
+    expect(card).toHaveStyle({ borderRadius: '6px' });
 
-    // The surface is the project palette's paper color: the card's own
-    // rule paints it with the palette variable, and the preview theme
-    // in the card's subtree defines that variable as #123456.
-    expect(rulesFor(card as Element)).toContain('--mui-palette-background-paper');
+    // The surface is the shell's paper, not the project palette's:
+    // the card's own rules must not paint it with the project
+    // paper variable.
+    expect(rulesFor(card as Element)).not.toContain('--mui-palette-background-paper');
+
+    // The title is pinned to the shell ink and Inter, not the
+    // project's red text token or Georgia font.
+    expect(window.getComputedStyle(title).color).toBe('rgb(10, 10, 10)');
+    expect(window.getComputedStyle(title).fontFamily).toContain('Inter');
+
+    // The demo area inside the card still takes the project theme:
+    // the preview provider in the card's subtree defines the project
+    // paper and page variables.
     expect(documentStyles()).toContain('--mui-palette-background-paper:#123456');
-
-    // The component area inside the card takes the project's page
-    // background the same way.
     expect(documentStyles()).toContain('--mui-palette-background-default:#654321');
+  });
+
+  it('pins the title to the shell ink in dark mode too', () => {
+    const state: EditorState = {
+      ...createInitialEditorState(),
+      activeMode: 'dark',
+      project: cardProject,
+    };
+    renderPreviewArea(state);
+
+    const title = screen.getByText('Text Field');
+    expect(window.getComputedStyle(title).color).toBe('rgb(250, 250, 250)');
   });
 
   it('keeps the layout spacing on the shell scale, not the project spacing', () => {

@@ -396,6 +396,14 @@ describe('Surfaces preview cards', () => {
     expect(screen.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Learn more' })).toBeInTheDocument();
+    // Karl's Dec 7, 2026 question, answered in code: the demo is
+    // deliberately the outlined variant, so it carries a border
+    // instead of a shadow and the Card elevation override (1) never
+    // shows on it. MUI's outlined variant applies no elevation
+    // class at all, so this is by design, not a missing elevation.
+    expect(screen.getByText('Project update').closest('.MuiCard-root')).toHaveClass(
+      'MuiPaper-outlined',
+    );
   });
 
   it('toggling the Card favorite action marks it pressed', () => {

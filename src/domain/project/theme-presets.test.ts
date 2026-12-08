@@ -69,6 +69,20 @@ describe('theme presets (Nov 26, 2026)', () => {
     expect(project.colorSchemes.dark.palette?.action?.active).toBe('#fff');
   });
 
+  it('the Default project stores the None shadow set (Dec 7, 2026)', () => {
+    // Karl's Dec 7, 2026 decision: MUI defines no global elevation
+    // and no preset, so the Default theme stores the None set (global
+    // 0, elevation on the components), and the None pill shows
+    // selected. The per-component values are stock MUI's defaults.
+    expect(createMuiDefaultProject().foundations?.shadows).toEqual({
+      global: 0,
+      button: 2,
+      card: 1,
+      input: 0,
+      menu: 8,
+    });
+  });
+
   it('a fresh Black project agrees on spacing across panel value, options, runtime theme, and export', () => {
     const project = createDefaultProject();
     // The panel reads foundations.spacing; the theme options, the
@@ -294,7 +308,14 @@ describe('the Default preset against a plain createTheme oracle', () => {
     const menu = options.components?.MuiMenu as {
       defaultProps?: { slotProps?: { paper?: { elevation?: number } } };
     };
-    expect(paper.defaultProps?.elevation).toBe(1);
+    // Karl's Dec 7, 2026 decision: MUI defines no global elevation
+    // and no preset, so the Default theme stores the None set and
+    // Paper defaults to 0 in the builder's model. That is a deliberate
+    // deviation from a plain createTheme, whose Paper defaults to 1:
+    // a bare Paper renders flat under the exported theme where stock
+    // MUI would lift it. The component defaults still match stock
+    // exactly (Button 2 via disableElevation off, Card 1, Menu 8).
+    expect(paper.defaultProps?.elevation).toBe(0);
     expect(card.defaultProps?.elevation).toBe(1);
     expect(card.styleOverrides?.root?.borderRadius).toBe(4);
     expect(button.defaultProps?.disableElevation).toBe(false);

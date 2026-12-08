@@ -16,6 +16,15 @@ export function shellBorderForMode(mode: PreviewMode): string {
     : '1px solid rgba(0, 0, 0, 0.1)';
 }
 
+// The shell's fixed ink (Karl, Dec 7, 2026): the shell palette's
+// text.primary, #0a0a0a in light mode and #fafafa in dark. The
+// Components tab container cards are shell (item 48), so their titles
+// pin to this instead of the project text tokens; it is the same pair
+// the active-border helper above derives from.
+export function shellInkForMode(mode: PreviewMode): string {
+  return mode === 'dark' ? '#fafafa' : '#0a0a0a';
+}
+
 // The shell inputs' active border (Karl, Dec 5, 2026), derived from
 // the resting border above: the resting border is the mode's ink at
 // a low alpha (black at 10 percent, white at 16), so the active

@@ -26,7 +26,10 @@ import { shadcnComponents, shadcnPalettes, shadcnTypography } from '../../theme/
 // anywhere in the shell. Everything else is fixed too: spacing is a
 // fixed 8px base unit, typography is the shell's Inter stack over
 // the shadcn type settings, the shape radius is the chrome's 6px,
-// and shadows are MUI's defaults.
+// and shadows are MUI's defaults. Since Dec 7, 2026 (item 48) the
+// Components tab's containing cards are chrome under this rule as
+// well: only the demo area inside each card renders under the
+// edited theme, never the card itself.
 //
 // The theme carries its CSS variables under the `shell` prefix
 // (cssVarPrefix). That is what makes the insulation hold in the

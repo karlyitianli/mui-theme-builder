@@ -101,12 +101,21 @@ export function createMuiDefaultProject(now = new Date()): ThemeProjectV1 {
       // card radius explicitly, so the preset stores 4 to match.
       shape: { borderRadius: 4, cardBorderRadius: 4 },
       // MUI's component default elevations expressed in the foundations
-      // model: Paper rests at 1 (global), a contained Button's rest
-      // shadow is the theme's elevation 2 (the model only toggles
-      // disableElevation, and 2 keeps it off, as stock), Card is a
-      // Paper at 1, OutlinedInput has no shadow (0), and a Menu's
-      // paper sits at 8.
-      shadows: { global: 1, button: 2, card: 1, input: 0, menu: 8 },
+      // model: a contained Button's rest shadow is the theme's
+      // elevation 2 (the model only toggles disableElevation, and 2
+      // keeps it off, as stock), Card is a Paper at 1, OutlinedInput
+      // has no shadow (0), and a Menu's paper sits at 8 (Popover's
+      // own default). The global value is 0, not 1: MUI defines no
+      // global elevation and no preset, so the global knob is the
+      // builder's layer and the Default theme stores the None set
+      // (global 0, elevation on the components), which is what makes
+      // the None pill show selected. One deliberate deviation follows
+      // from that choice: the exported theme's MuiPaper defaultProps
+      // elevation is 0, while a plain createTheme Paper defaults to
+      // 1, so a bare Paper renders flat under the exported theme
+      // where stock MUI would lift it; Card, Button, Menu, and Input
+      // still match stock exactly.
+      shadows: { global: 0, button: 2, card: 1, input: 0, menu: 8 },
       // The Other tab's groups (task 3.5) at MUI's defaults, which is
       // what this preset stores for every group: the breakpoint
       // values, the transition durations and easing curves, and the

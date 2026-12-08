@@ -2,7 +2,11 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SearchBox } from './primitives';
-import { shellActiveBorderForMode, shellBorderForMode } from './shell-border';
+import {
+  shellActiveBorderForMode,
+  shellBorderForMode,
+  shellInkForMode,
+} from './shell-border';
 
 // The shell border is scheme-aware (Karl, Nov 25, 2026): the light
 // border, black at 10 percent, is invisible on the dark background, so
@@ -25,6 +29,16 @@ describe('shellActiveBorderForMode', () => {
   it('is the full-strength ink in both modes', () => {
     expect(shellActiveBorderForMode('light')).toBe('1px solid #0a0a0a');
     expect(shellActiveBorderForMode('dark')).toBe('1px solid #fafafa');
+  });
+});
+
+// The shell ink (Karl, Dec 7, 2026, item 48) is the same pair on its
+// own: the Components tab container titles pin to it instead of the
+// project text tokens.
+describe('shellInkForMode', () => {
+  it('is the shell palette text.primary pair', () => {
+    expect(shellInkForMode('light')).toBe('#0a0a0a');
+    expect(shellInkForMode('dark')).toBe('#fafafa');
   });
 });
 

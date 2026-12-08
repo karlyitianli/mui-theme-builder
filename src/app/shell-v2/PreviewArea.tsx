@@ -33,7 +33,8 @@ import {
   type PreviewComponentEntry,
 } from './component-registry';
 import { PillTab, SearchBox } from './primitives';
-import { shellBorderForMode } from './shell-border';
+import { shellBorderForMode, shellInkForMode } from './shell-border';
+import { SHELL_FONT_FAMILY } from './shell-theme';
 import {
   DEFAULT_TEMPLATE_ID,
   TEMPLATE_ENTRIES,
@@ -60,9 +61,12 @@ import { useProjectReset } from './use-project-reset';
 //
 // The shell insulation (Nov 25, 2026) split the styling ownership in
 // this area: the frame, top bar, tabs, headings, and search render
-// under the shell theme (see shell-theme.ts), while each card is a real
-// MuiCard inside its own PreviewProvider, so the card and the component
-// in it render under the full project theme. Layout spacing stays the
+// under the shell theme (see shell-theme.ts), while each component
+// demo renders under the full project theme inside its own
+// PreviewProvider. Since Dec 7, 2026 (item 48) the containing cards
+// are shell too: the card, its title, and its Docs link sit outside
+// the provider, so token edits move nothing on them, and only the
+// demo area inside takes the project theme. Layout spacing stays the
 // shell's: the card grid's gap, the section margins, and this area's
 // padding sit outside the providers on the shell's 8px scale, and the
 // card's internal padding is a fixed pixel value for the same reason.
@@ -258,64 +262,81 @@ interface CardShellProps {
   title: string;
 }
 
-// The containing card is preview content, not chrome (Karl's rule,
-// Nov 25, 2026): it is a real MuiCard rendered inside the
-// PreviewProvider, so its surface (the project palette's paper), its
-// elevation, and its radius come from the edited theme through the
-// Phase 5 foundation defaults for MuiCard. The header row carries the
-// name and, for registry cards, a Docs link to the component's MUI
-// documentation page; cards are pure preview, so there is deliberately
-// no edit button (overrides are parked, Nov 25, 2026).
+// The containing card is app shell, not preview content (Karl,
+// Dec 7, 2026, item 48): it is a real MuiCard, but it renders
+// outside the PreviewProvider, under the shell theme, so no token
+// edit can restyle it. Its elevation is always 0 (no shadow), its
+// radius is always the shell's 6px, never the theme's card radius,
+// and its title is pinned to the shell's fixed ink and Inter stack,
+// never the project text color or typography tokens. Only the demo
+// area inside it takes the project theme, through its own
+// PreviewProvider. The hairline edge stays the shell border: the
+// dark defaults make the paper and page colors identical (#0a0a0a),
+// so without it the card's edge would vanish in dark mode. The
+// card's internal padding is a fixed 16px rather than sx spacing
+// units, because inside the provider spacing units would resolve
+// against the project's spacing scale.
 //
-// Two things stay the shell's even here. The card's internal padding
-// is a fixed 16px rather than sx spacing units, because inside the
-// provider spacing units would resolve against the project's spacing
-// scale. And the hairline edge stays the shell border: the dark
-// defaults make the paper and page colors identical (#0a0a0a), so
-// without it the card's edge would vanish in dark mode.
+// This reverses the Nov 25, 2026 rule, which had the container
+// taking its surface, elevation, and radius from the edited theme.
+// The demo Card component itself is unaffected: it still renders
+// under the project theme inside the provider, and its outlined
+// variant is a deliberate choice (see component-demos.tsx).
 function CardShell({ children, docsUrl, title }: CardShellProps) {
   const { activeMode, project } = useEditorState();
 
   return (
-    <PreviewBoundary>
-      <PreviewProvider mode={activeMode} project={project}>
-        <Card
+    <Card
+      elevation={0}
+      sx={{
+        border: shellBorderForMode(activeMode),
+        borderRadius: '6px',
+        p: '16px',
+      }}
+    >
+      <Box sx={{ alignItems: 'center', display: 'flex' }}>
+        <Typography
           sx={{
-            border: shellBorderForMode(activeMode),
-            p: '16px',
+            color: shellInkForMode(activeMode),
+            fontFamily: SHELL_FONT_FAMILY,
+            fontSize: 14,
+            fontWeight: 600,
+            lineHeight: '20px',
           }}
         >
-          <Box sx={{ alignItems: 'center', display: 'flex' }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: '20px' }}>
-              {title}
-            </Typography>
-            {docsUrl && (
-              <Link
-                aria-label={`MUI documentation for ${title}`}
-                href={docsUrl}
-                rel="noreferrer"
-                sx={{
-                  alignItems: 'center',
-                  color: 'text.secondary',
-                  display: 'inline-flex',
-                  flexShrink: 0,
-                  fontSize: 12,
-                  gap: 0.5,
-                  lineHeight: '20px',
-                  marginLeft: 'auto',
-                }}
-                target="_blank"
-                underline="hover"
-              >
-                Docs
-                <ArrowSquareOutIcon size={12} />
-              </Link>
-            )}
-          </Box>
-          <Box sx={{ mt: '16px' }}>{children}</Box>
-        </Card>
-      </PreviewProvider>
-    </PreviewBoundary>
+          {title}
+        </Typography>
+        {docsUrl && (
+          <Link
+            aria-label={`MUI documentation for ${title}`}
+            href={docsUrl}
+            rel="noreferrer"
+            sx={{
+              alignItems: 'center',
+              color: 'text.secondary',
+              display: 'inline-flex',
+              flexShrink: 0,
+              fontSize: 12,
+              gap: 0.5,
+              lineHeight: '20px',
+              marginLeft: 'auto',
+            }}
+            target="_blank"
+            underline="hover"
+          >
+            Docs
+            <ArrowSquareOutIcon size={12} />
+          </Link>
+        )}
+      </Box>
+      <Box sx={{ mt: '16px' }}>
+        <PreviewBoundary>
+          <PreviewProvider mode={activeMode} project={project}>
+            {children}
+          </PreviewProvider>
+        </PreviewBoundary>
+      </Box>
+    </Card>
   );
 }
 
