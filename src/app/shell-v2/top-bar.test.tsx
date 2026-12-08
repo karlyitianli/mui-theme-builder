@@ -240,19 +240,19 @@ describe('v2 top bar (Phase 4)', () => {
     expect((paper as HTMLElement).style.top).toBe('0px');
   });
 
-  it('the mode switch track fills green while dark mode is active', { timeout: 20000 }, () => {
+  it('the mode switch track fills green in both modes', { timeout: 20000 }, () => {
     renderWithShell(<PreviewArea />);
 
     const toggle = screen.getByRole('switch', { name: 'Toggle preview mode' });
-    expect(rulesFor(toggle)).not.toContain('#64dd17');
+    // MUI lightGreen A700, Karl's pick (Dec 4, 2026 for dark, Dec 8,
+    // 2026 for light too): the track is green in light mode as well.
+    expect(rulesFor(toggle)).toContain('background-color:#64dd17');
     fireEvent.click(toggle);
     expect(screen.getByText('mode: dark')).toBeInTheDocument();
-    // MUI lightGreen A700, Karl's pick (Dec 4, 2026); light mode
-    // keeps the plain track, checked on the way back.
     expect(rulesFor(toggle)).toContain('background-color:#64dd17');
     fireEvent.click(toggle);
     expect(screen.getByText('mode: light')).toBeInTheDocument();
-    expect(rulesFor(toggle)).not.toContain('#64dd17');
+    expect(rulesFor(toggle)).toContain('background-color:#64dd17');
   });
 
   it('reset with edits asks first: Cancel keeps the edits, confirming returns to the default project', { timeout: 20000 }, async () => {

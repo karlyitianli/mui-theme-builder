@@ -73,10 +73,10 @@ import { useProjectReset } from './use-project-reset';
 // card's internal padding is a fixed pixel value for the same reason.
 
 // MUI's lightGreen A700: the top bar's mode switch track fills with
-// it while dark mode is active (Karl, Dec 4, 2026). The switch is
-// shell chrome, so the color is a fixed shell value, never a project
-// token, and nothing in the exported theme changes.
-const MODE_SWITCH_DARK_TRACK = '#64dd17';
+// it in both modes (Karl, Dec 4, 2026 for dark; Dec 8, 2026 for light
+// too). The switch is shell chrome, so the color is a fixed shell
+// value, never a project token, and nothing in the exported theme changes.
+const MODE_SWITCH_TRACK = '#64dd17';
 
 // The top bar's history controls (Undo, Redo, Reset) read in this
 // ink while they are enabled (Karl, Dec 5, 2026); disabled, they
@@ -113,8 +113,7 @@ function ShellTopBar() {
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         {/* Light/dark switch: dispatches set-active-mode with the other
             mode; the knob and icon follow the active mode, and the
-            track fills green (MODE_SWITCH_DARK_TRACK) while dark
-            mode is active. */}
+            track fills green (MODE_SWITCH_TRACK) in both modes. */}
         <Box
           aria-checked={activeMode === 'dark'}
           aria-label="Toggle preview mode"
@@ -126,7 +125,7 @@ function ShellTopBar() {
           }
           role="switch"
           sx={{
-            bgcolor: activeMode === 'dark' ? MODE_SWITCH_DARK_TRACK : 'secondary.main',
+            bgcolor: MODE_SWITCH_TRACK,
             border: shellBorderForMode(activeMode),
             borderRadius: 999,
             cursor: 'pointer',
