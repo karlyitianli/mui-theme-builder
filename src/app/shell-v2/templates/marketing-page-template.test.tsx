@@ -187,4 +187,57 @@ describe('MarketingPageTemplate (task 2.3 follow-up)', () => {
       expect(rulesFor(cta)).toContain('--mui-palette-primary-main');
     },
   );
+
+  it(
+    'keeps the testimonial logos inside their cards',
+    { timeout: 30000 },
+    () => {
+      // Item 51, bug 2a: the footer row had no right inset, so each
+      // logo's rightmost glyphs touched the card border and read as
+      // cut off (the logos themselves render their full 64px width;
+      // the defect is the flush edge, not an overflow). The row now
+      // pads 2 spacing units on the right, the same 16px inset the
+      // CardContent text and the CardHeader carry on the left, and
+      // the logo never shrinks below its 64px width. jsdom has no
+      // layout, so the pin reads the generated rules and the inline
+      // style, not pixels; the screenshot is the visual check. The
+      // runtime theme emits spacing as a calc over --mui-spacing
+      // (2 units, 16px at the 8px default), not a literal.
+      renderMarketing(createDefaultProject());
+      const logo = screen.getByAltText('Logo 1');
+      expect(logo.style.flexShrink).toBe('0');
+      const footer = logo.parentElement;
+      expect(footer).not.toBeNull();
+      expect(rulesFor(footer!)).toContain(
+        'padding-right:calc(2 * var(--mui-spacing))',
+      );
+    },
+  );
+
+  it(
+    'gives the Recommended badge a light surface on the dark Professional tier',
+    { timeout: 30000 },
+    () => {
+      // Item 51, bug 2b: the default Chip draws near-black text on a
+      // black 8% wash, about 2.6:1 contrast on the Professional
+      // card's dark gradient in either mode, nearly unreadable. The
+      // badge now carries an explicit white surface with dark text
+      // and icon. The runtime theme emits palette values as CSS
+      // variables (common.white is #fff, grey.900 is #212121), so
+      // the pin reads the variable references. The icon rule is a
+      // descendant selector, which rulesFor does not capture, so it
+      // is read from the document styles directly.
+      renderMarketing(createDefaultProject());
+      const chip = screen.getByText('Recommended').closest('.MuiChip-root');
+      expect(chip).not.toBeNull();
+      const chipRules = rulesFor(chip!);
+      expect(chipRules).toContain(
+        'background-color:var(--mui-palette-common-white)',
+      );
+      expect(chipRules).toContain('color:var(--mui-palette-grey-900)');
+      expect(documentStyles()).toMatch(
+        /\.MuiChip-icon\{color:var\(--mui-palette-grey-900\)/,
+      );
+    },
+  );
 });

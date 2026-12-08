@@ -74,6 +74,10 @@ const lightModeLogos = [
 const logoStyle = {
   width: '64px',
   opacity: 0.3,
+  // Item 51: the logo must never squeeze below its 64px width at
+  // narrow card widths; a squeezed logo re-creates the cut-off look
+  // the right padding below fixes.
+  flexShrink: 0,
 };
 
 export default function Testimonials() {
@@ -151,6 +155,15 @@ export default function Testimonials() {
                   display: 'flex',
                   flexDirection: 'row',
                   justifyContent: 'space-between',
+                  // Item 51: the logo sat at the row's right edge with no
+                  // inset, so its rightmost glyphs touched the card
+                  // border and read as cut off. 16px of right padding
+                  // lines the logo up with the text above (CardContent
+                  // and CardHeader both pad 16px). The logos themselves
+                  // were never clipped: each renders its full 64px
+                  // width, the mark included; the defect was the flush
+                  // edge, not an overflow.
+                  paddingRight: 2,
                 }}
               >
                 <CardHeader

@@ -142,7 +142,22 @@ export default function Pricing() {
                     {tier.title}
                   </Typography>
                   {tier.title === 'Professional' && (
-                    <Chip icon={<AutoAwesomeIcon />} label={tier.subheader} />
+                    <Chip
+                      icon={<AutoAwesomeIcon />}
+                      label={tier.subheader}
+                      sx={{
+                        // Item 51: the Professional card is dark in both
+                        // modes (its radial gradient), while the default
+                        // Chip draws near-black text on a black 8% wash,
+                        // about 2.6:1 contrast, nearly unreadable. The
+                        // badge gets an explicit light surface and dark
+                        // text and icon, readable on the dark tier in
+                        // either mode.
+                        backgroundColor: 'common.white',
+                        color: 'grey.900',
+                        '& .MuiChip-icon': { color: 'grey.900' },
+                      }}
+                    />
                   )}
                 </Box>
                 <Box
