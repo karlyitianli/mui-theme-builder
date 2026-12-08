@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { DashboardTemplate } from './DashboardTemplate';
+import { MarketingPageTemplate } from './MarketingPageTemplate';
 
 // The Templates tab's registry (task 2.6): MUI's free templates in
 // the order the mui.com templates page lists them
@@ -17,7 +18,7 @@ export interface TemplateEntry {
 
 export const TEMPLATE_ENTRIES: TemplateEntry[] = [
   { id: 'dashboard', name: 'Dashboard', component: DashboardTemplate },
-  { id: 'marketing-page', name: 'Marketing page' },
+  { id: 'marketing-page', name: 'Marketing page', component: MarketingPageTemplate },
   { id: 'checkout', name: 'Checkout' },
   { id: 'sign-in', name: 'Sign-in' },
   { id: 'sign-in-side', name: 'Sign-in side' },

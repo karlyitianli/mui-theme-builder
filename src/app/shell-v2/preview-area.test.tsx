@@ -109,14 +109,14 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
   });
 
-  it('lists all eight free templates in mui.com order in the picker, the unbuilt seven disabled as coming soon', { timeout: 20000 }, () => {
+  it('lists all eight free templates in mui.com order in the picker, the unbuilt six disabled as coming soon', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Template' }));
     const options = screen.getAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([
       'Dashboard',
-      'Marketing page [coming soon]',
+      'Marketing page',
       'Checkout [coming soon]',
       'Sign-in [coming soon]',
       'Sign-in side [coming soon]',
@@ -124,10 +124,33 @@ describe('PreviewArea (Phase 3)', () => {
       'Blog [coming soon]',
       'CRUD dashboard [coming soon]',
     ]);
+    // Dashboard and Marketing page are built and selectable; the
+    // other six stay disabled until their ports land.
     expect(options[0]).not.toHaveAttribute('aria-disabled', 'true');
-    for (const option of options.slice(1)) {
+    expect(options[1]).not.toHaveAttribute('aria-disabled', 'true');
+    for (const option of options.slice(2)) {
       expect(option).toHaveAttribute('aria-disabled', 'true');
     }
+  });
+
+  it('selects Marketing page from the picker and renders it beneath, Dashboard gone', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const input = screen.getByRole('combobox', { name: 'Template' });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'market' } });
+    const option = screen.getByRole('option', { name: 'Marketing page' });
+    expect(option).not.toHaveAttribute('aria-disabled', 'true');
+    // Commit it with the keyboard, the path the picker's existing
+    // tests use: ArrowDown highlights the single filtered option
+    // and Enter selects it.
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input).toHaveValue('Marketing page');
+    expect(
+      screen.getByText('Trusted by the best companies'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
   });
 
   it('filters the template list as the user types in the picker', { timeout: 20000 }, () => {
