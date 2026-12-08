@@ -4,6 +4,7 @@ import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowUUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpRight';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CaretUpIcon } from '@phosphor-icons/react/dist/csr/CaretUp';
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
 import { MoonIcon } from '@phosphor-icons/react/dist/csr/Moon';
 import { SunIcon } from '@phosphor-icons/react/dist/csr/Sun';
@@ -471,6 +472,41 @@ function CategorySection({ category, collapsed, entries, mounted, onHeaderInView
   );
 }
 
+// The collapse-all / expand-all button's icon (Karl, Dec 8, 2026,
+// revising item 54): two Phosphor carets stacked in a column. The
+// icon shows the STATE, not the action, so it flips item 54's
+// single-glyph action mapping (CaretDoubleDown for Expand all,
+// CaretDoubleUp for Collapse all). Collapsed state: the carets
+// point at each other, CaretDown over CaretUp, tooltip "Expand
+// all". Expanded state: the carets point away from each other,
+// CaretUp over CaretDown, tooltip "Collapse all". Both states use
+// the stacked pair, for consistency; the single CaretUpDown glyph
+// is not used for either state. Each caret is 16px with a -6px
+// overlap on the second, so the pair reads as one affordance 26px
+// tall inside the 32px button (padding 0 on the button, so the
+// stack is not squeezed); the chevrons' tips sit about 3px apart
+// in the pointing-in state.
+function StackedCaretsIcon({ pointingIn }: { pointingIn: boolean }) {
+  const first = pointingIn ? (
+    <CaretDownIcon size={16} />
+  ) : (
+    <CaretUpIcon size={16} />
+  );
+  const second = pointingIn ? (
+    <CaretUpIcon size={16} style={{ marginTop: -6 }} />
+  ) : (
+    <CaretDownIcon size={16} style={{ marginTop: -6 }} />
+  );
+  return (
+    <Box
+      sx={{ alignItems: 'center', display: 'flex', flexDirection: 'column', lineHeight: 0 }}
+    >
+      {first}
+      {second}
+    </Box>
+  );
+}
+
 function ComponentsView() {
   const { activeMode } = useEditorState();
   const [query, setQuery] = useState('');
@@ -647,9 +683,73 @@ function ComponentsView() {
     });
   };
 
+  // Collapse all / expand all (Karl, Dec 8, 2026, modelled on the
+  // competitor's control at the right of the search input): one
+  // button whose icon and tooltip flip with state. It operates on
+  // the full registry set, not the filtered groups, so a search
+  // query never changes what the button does or what it shows:
+  // search surfaces a matching section's header and badge whether
+  // the section is collapsed or expanded, and collapsing all never
+  // hides a match.
+  const allCollapsed = PREVIEW_CATEGORIES.every((category) =>
+    collapsedCategories.has(category),
+  );
+
+  const toggleAllCategories = () => {
+    if (allCollapsed) {
+      // Expanding mounts every section, MUI X included: expanding
+      // is opening it, so its lazy chunk loads on first open, the
+      // same as expanding it from its own header. The 9.4 idle
+      // exclusion is untouched: idle mounting still never opens
+      // MUI X on its own.
+      mountedRef.current = new Set(PREVIEW_CATEGORIES);
+      setMountedCategories(new Set(PREVIEW_CATEGORIES));
+      setCollapsedCategories(new Set());
+    } else {
+      // Collapsing never unmounts, and it must also mark every
+      // section mounted: collapsing shrinks the page until every
+      // header is in view, and the 9.4 scroll-into-view trigger
+      // mounts and expands each unmounted section it sees, while
+      // idle mounting does the same for the next deferred one, so
+      // a collapse that left sections unmounted would be undone
+      // behind the button and its label would never flip. Mounted
+      // only gates rendering, which still needs the section
+      // expanded, so marking them mounted costs no DOM and fetches
+      // no chunk (MUI X included: its grid renders only when the
+      // section is expanded).
+      mountedRef.current = new Set(PREVIEW_CATEGORIES);
+      setMountedCategories(new Set(PREVIEW_CATEGORIES));
+      setCollapsedCategories(new Set(PREVIEW_CATEGORIES));
+    }
+  };
+
   return (
     <>
-      <SearchBox mode={activeMode} onChange={setQuery} value={query} />
+      <Box sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <SearchBox mode={activeMode} onChange={setQuery} value={query} />
+        </Box>
+        {/* One button, icon and tooltip flipping with state (Karl,
+            Dec 8, 2026, revised the same day): the icon is the
+            stacked-carets pair above, showing the state, not the
+            action: carets pointing at each other while collapsed,
+            away from each other while expanded. Tooltip above the
+            button, the shell convention (item 33). No span wrapper:
+            the button is never disabled, so hover always lands.
+            Shell chrome, so it takes no project token styling;
+            32px square to match the search box, padding 0 so the
+            26px stacked pair is not squeezed. */}
+        <Tooltip placement="top" title={allCollapsed ? 'Expand all' : 'Collapse all'}>
+          <IconButton
+            aria-label={allCollapsed ? 'Expand all' : 'Collapse all'}
+            onClick={toggleAllCategories}
+            size="small"
+            sx={{ height: 32, padding: 0, width: 32 }}
+          >
+            <StackedCaretsIcon pointingIn={allCollapsed} />
+          </IconButton>
+        </Tooltip>
+      </Box>
       {filtered.length === 0 ? (
         <Typography
           color="text.secondary"

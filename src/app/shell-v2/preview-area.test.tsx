@@ -896,4 +896,133 @@ describe('PreviewArea deferred sections (task 9.4)', () => {
     fireEvent.click(screen.getByText('Data Display'));
     expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
   });
+
+  it('collapse-all stays collapsed when every header scrolls into view, and idle mounting does not re-expand', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
+    // Collapsing shrinks the page until every header is in view,
+    // so the scroll trigger sees each unmounted section at once:
+    // it must not mount and expand any of them.
+    for (const category of ['Data Display', 'Feedback', 'Surfaces', 'Navigation', 'Layout', 'Utils', 'MUI X']) {
+      triggerInView(category);
+    }
+    for (const name of ['Avatar', 'Alert', 'Accordion', 'Pagination', 'Grid', 'useMediaQuery', 'Data Grid']) {
+      expect(screen.queryByText(name)).not.toBeInTheDocument();
+    }
+    // Idle mounting must not re-expand them either.
+    let guard = 0;
+    while (idleQueue.length > 0 && guard < 20) {
+      runNextIdle();
+      guard += 1;
+    }
+    expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
+    expect(screen.queryByText('Accordion')).not.toBeInTheDocument();
+    // The button still offers Expand all: the collapse held.
+    expect(screen.getByRole('button', { name: 'Expand all' })).toBeInTheDocument();
+  });
+});
+
+describe('PreviewArea collapse all / expand all', () => {
+  afterEach(() => cleanup());
+
+  // The button's icon, in the picker-caret test's idiom: the
+  // Phosphor glyphs are 256-unit viewBoxes at the pinned 16px
+  // size, where MUI's native icons are 24-unit. The icon is the
+  // stacked pair (Karl, Dec 8, 2026, revising item 54), showing
+  // the state: carets pointing away from each other (CaretUp over
+  // CaretDown) while sections are expanded, at each other
+  // (CaretDown over CaretUp) while collapsed.
+  function toggleAllIcons(): SVGSVGElement[] {
+    return [...screen
+      .getByRole('button', { name: /Collapse all|Expand all/ })
+      .querySelectorAll('svg')];
+  }
+
+  function toggleAllIconPaths(): (string | null | undefined)[] {
+    return toggleAllIcons().map((svg) =>
+      svg.querySelector('path')?.getAttribute('d'),
+    );
+  }
+
+  // The Phosphor regular-weight glyph paths, pinned so the test
+  // names the glyph each caret is, not just that the two differ.
+  const CARET_UP_PATH =
+    'M213.66,165.66a8,8,0,0,1-11.32,0L128,91.31,53.66,165.66a8,8,0,0,1-11.32-11.32l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,213.66,165.66Z';
+  const CARET_DOWN_PATH =
+    'M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z';
+
+  it('shows Collapse all with the stacked outward carets while sections are expanded', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    const button = screen.getByRole('button', { name: 'Collapse all' });
+    expect(button).toBeInTheDocument();
+    const svgs = toggleAllIcons();
+    expect(svgs).toHaveLength(2);
+    for (const svg of svgs) {
+      expect(svg.getAttribute('viewBox')).toBe('0 0 256 256');
+      expect(svg.getAttribute('width')).toBe('16');
+    }
+    expect(button.querySelector('svg[viewBox="0 0 24 24"]')).toBeNull();
+    // Expanded state: carets pointing away, CaretUp over CaretDown.
+    expect(toggleAllIconPaths()).toEqual([CARET_UP_PATH, CARET_DOWN_PATH]);
+    // The second caret overlaps the first by 6px, so the pair
+    // reads as one affordance.
+    expect(svgs[1]?.style.marginTop).toBe('-6px');
+    // The tooltip text is the button's accessible name.
+    expect(button.getAttribute('aria-label')).toBe('Collapse all');
+  });
+
+  it('collapses every section at once, including MUI X, and flips to Expand all', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    const expandedPaths = toggleAllIconPaths();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    // Every section's cards hide, headers and badges stay.
+    for (const name of ['Text Field', 'Avatar', 'Alert', 'Accordion', 'Pagination', 'Grid', 'useMediaQuery']) {
+      expect(screen.queryByText(name)).not.toBeInTheDocument();
+    }
+    for (const category of ['Inputs', 'Data Display', 'Feedback', 'Surfaces', 'Navigation', 'Layout', 'Utils', 'MUI X']) {
+      expect(screen.getByText(category)).toBeInTheDocument();
+    }
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+    // The button flips: new label, and the stacked pair swaps
+    // order, now pointing at each other (CaretDown over CaretUp).
+    expect(screen.getByRole('button', { name: 'Expand all' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Collapse all' })).not.toBeInTheDocument();
+    const collapsedPaths = toggleAllIconPaths();
+    expect(collapsedPaths).toEqual([CARET_DOWN_PATH, CARET_UP_PATH]);
+    expect(collapsedPaths).toEqual([expandedPaths[1], expandedPaths[0]]);
+  });
+
+  it('expands every section again, MUI X included, and flips back to Collapse all', { timeout: 30000 }, async () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+    // The non-lazy sections render their cards again at once.
+    for (const name of ['Text Field', 'Avatar', 'Alert', 'Accordion', 'Pagination', 'Grid', 'useMediaQuery']) {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    }
+    // Expanding MUI X is opening it, so its lazy chunk loads and
+    // the grid arrives after the fetch, as in the MUI X tests.
+    await screen.findByText('Data Grid', {}, { timeout: 15_000 });
+    expect(screen.getByRole('button', { name: 'Collapse all' })).toBeInTheDocument();
+  });
+
+  it('still collapses and expands the matching section while searching', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.change(screen.getByPlaceholderText('Search'), {
+      target: { value: 'chip' },
+    });
+    expect(screen.getByText('Data Display')).toBeInTheDocument();
+    // Data Display starts expanded here, so the match is visible.
+    expect(screen.getByText('Chip')).toBeInTheDocument();
+    // The button operates on the full registry set even with a
+    // query active, so the matching header stays surfaced.
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(screen.getByText('Data Display')).toBeInTheDocument();
+    expect(screen.getByText('Data Display').parentElement?.textContent).toContain('1');
+    expect(screen.queryByText('Chip')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+    expect(screen.getByText('Chip')).toBeInTheDocument();
+  });
 });
