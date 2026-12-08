@@ -1,4 +1,4 @@
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
@@ -350,18 +350,61 @@ function PreviewCard({ entry }: { entry: PreviewComponentEntry }) {
   );
 }
 
+// Deferring off-screen preview sections (task 9.4, Dec 8, 2026):
+// at first paint only the first section's cards mount, so the
+// first-paint DOM is one section instead of eight. The registry's
+// category order, used for the initial deferred set and for the
+// idle queue below.
+const PREVIEW_CATEGORIES: readonly string[] = groupPreviewComponents(
+  PREVIEW_COMPONENTS,
+).map((group) => group.category);
+
+// The one section idle mounting never touches: its lazy chunk
+// loads only on first open (first wave, Karl, Dec 6, 2026), and
+// mounting it on idle would fetch the chunk on every page load.
+// Scrolling it into view still mounts it, which is opening it.
+const IDLE_EXCLUDED_CATEGORIES: ReadonlySet<string> = new Set(['MUI X']);
+
+// Reports once when the element scrolls into view, then stops
+// observing. Where IntersectionObserver is unavailable the hook
+// never fires, and the preview falls back to mounting every
+// section up front (see ComponentsView).
+function useInViewOnce(ref: { current: Element | null }, onInView: () => void) {
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        onInView();
+        observer.disconnect();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, onInView]);
+}
+
 interface CategorySectionProps {
   category: string;
   collapsed: boolean;
   entries: PreviewComponentEntry[];
+  mounted: boolean;
+  onHeaderInView: (category: string) => void;
   onToggle: () => void;
 }
 
-function CategorySection({ category, collapsed, entries, onToggle }: CategorySectionProps) {
+function CategorySection({ category, collapsed, entries, mounted, onHeaderInView, onToggle }: CategorySectionProps) {
+  const headerRef = useRef<HTMLDivElement>(null);
+  const handleInView = useCallback(() => {
+    onHeaderInView(category);
+  }, [category, onHeaderInView]);
+  useInViewOnce(headerRef, handleInView);
+
   return (
     <Box>
       <Box
         onClick={onToggle}
+        ref={headerRef}
         sx={{ alignItems: 'center', cursor: 'pointer', display: 'flex' }}
       >
         {/* Component count for the section (task 3.1): the number of
@@ -410,7 +453,7 @@ function CategorySection({ category, collapsed, entries, onToggle }: CategorySec
           }}
         />
       </Box>
-      {!collapsed && (
+      {!collapsed && mounted && (
         <Box
           sx={{
             display: 'grid',
@@ -431,20 +474,156 @@ function CategorySection({ category, collapsed, entries, onToggle }: CategorySec
 function ComponentsView() {
   const { activeMode } = useEditorState();
   const [query, setQuery] = useState('');
-  // The MUI X section starts collapsed, so its lazy chunk loads on
-  // first open rather than at startup (first wave, Karl, Dec 6,
-  // 2026). The header and its badge still render, and search still
-  // surfaces the section, so the card is one click away; collapsing
-  // is the same state a user collapse produces, so nothing else in
-  // the section behaviour is special-cased.
-  const [collapsedCategories, setCollapsedCategories] = useState<ReadonlySet<string>>(
-    new Set(['MUI X']),
+  // Deferring off-screen sections (task 9.4, Dec 8, 2026): at first
+  // paint only the first section's cards mount, so the first-paint
+  // DOM is one section instead of eight. The rest mount on expand,
+  // on scrolling into view, or during idle time, reusing the
+  // collapsed-section contract the MUI X section already proves:
+  // the header and its badge still render, search still surfaces
+  // the section, and its cards stay hidden until it mounts. Where
+  // IntersectionObserver is unavailable (jsdom, old browsers) the
+  // sections mount up front, which is the pre-9.4 behaviour; the
+  // MUI X section still starts collapsed either way, so its lazy
+  // chunk loads on first open rather than at startup (first wave,
+  // Karl, Dec 6, 2026).
+  const [collapsedCategories, setCollapsedCategories] = useState<ReadonlySet<string>>(() => {
+    if (typeof IntersectionObserver === 'undefined') return new Set(['MUI X']);
+    return new Set(PREVIEW_CATEGORIES.slice(1));
+  });
+  // Sections whose cards have mounted at least once. Once a section
+  // is in this set it stays there, so re-expanding a section the
+  // user collapsed renders its cards again, and scrolling a
+  // user-collapsed section back into view never re-expands it.
+  const [mountedCategories, setMountedCategories] = useState<ReadonlySet<string>>(() => {
+    if (typeof IntersectionObserver === 'undefined') {
+      return new Set(PREVIEW_CATEGORIES);
+    }
+    return new Set(PREVIEW_CATEGORIES.slice(0, 1));
+  });
+  // A ref mirror of the mounted set, so the in-view and idle
+  // callbacks (which outlive a render) can tell whether a section
+  // is already mounted without a stale closure.
+  const mountedRef = useRef(mountedCategories);
+  useEffect(() => {
+    mountedRef.current = mountedCategories;
+  });
+
+  // Sections the scroll-into-view trigger just expanded, with the
+  // timer that clears each entry. A header click landing inside
+  // the one-second window is the expand click the scroll
+  // pre-empted: the section is already open, so the click is
+  // absorbed instead of collapsing it. After the window the entry
+  // is gone and the header toggles normally, so a deliberate later
+  // click still collapses the section.
+  const autoExpandedRef = useRef(new Set<string>());
+  const autoExpandedTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(
+    () => () => {
+      for (const timer of autoExpandedTimers.current.values()) clearTimeout(timer);
+    },
+    [],
   );
 
   const filtered = filterPreviewComponents(PREVIEW_COMPONENTS, query);
   const groups = groupPreviewComponents(filtered);
 
+  // Mounts a section and expands it, unless it is already mounted:
+  // a section the user collapsed stays collapsed when it scrolls
+  // back into view. Shared by the in-view trigger and the idle
+  // queue below.
+  const mountCategory = useCallback((category: string) => {
+    if (mountedRef.current.has(category)) return;
+    mountedRef.current = new Set(mountedRef.current).add(category);
+    setMountedCategories((previous) => {
+      if (previous.has(category)) return previous;
+      const next = new Set(previous);
+      next.add(category);
+      return next;
+    });
+    setCollapsedCategories((previous) => {
+      if (!previous.has(category)) return previous;
+      const next = new Set(previous);
+      next.delete(category);
+      return next;
+    });
+  }, []);
+
+  // The scroll-into-view trigger (task 9.4): mounts and expands
+  // the section, and marks it so the header click the scroll
+  // pre-empted is absorbed instead of collapsing it. An already
+  // mounted section is left alone, so a section the user collapsed
+  // stays collapsed when it scrolls back into view, and its next
+  // click expands it.
+  const mountCategoryOnScroll = useCallback(
+    (category: string) => {
+      if (mountedRef.current.has(category)) return;
+      mountCategory(category);
+      autoExpandedRef.current.add(category);
+      const existing = autoExpandedTimers.current.get(category);
+      if (existing !== undefined) clearTimeout(existing);
+      autoExpandedTimers.current.set(
+        category,
+        setTimeout(() => {
+          autoExpandedRef.current.delete(category);
+          autoExpandedTimers.current.delete(category);
+        }, 1000),
+      );
+    },
+    [mountCategory],
+  );
+
+  // Idle mounting (task 9.4): after first paint, the remaining
+  // deferred sections mount one per idle callback, in registry
+  // order, so the page reaches the familiar all-sections-visible
+  // state without blocking first paint. MUI X is excluded, so its
+  // lazy chunk still loads only on first open. Where
+  // requestIdleCallback is unavailable the fallback is a one-second
+  // timer; where IntersectionObserver is unavailable there is
+  // nothing to mount, because every section mounted up front.
+  useEffect(() => {
+    let cancelled = false;
+    let idleId: number | undefined;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    const mountNext = (): void => {
+      if (cancelled) return;
+      const next = PREVIEW_CATEGORIES.find(
+        (category) =>
+          !IDLE_EXCLUDED_CATEGORIES.has(category) &&
+          !mountedRef.current.has(category),
+      );
+      if (next === undefined) return;
+      mountCategory(next);
+      if (typeof requestIdleCallback !== 'undefined') {
+        idleId = requestIdleCallback(mountNext);
+      } else {
+        timers.push(setTimeout(mountNext, 1000));
+      }
+    };
+    if (typeof requestIdleCallback !== 'undefined') {
+      idleId = requestIdleCallback(mountNext);
+    } else {
+      timers.push(setTimeout(mountNext, 1000));
+    }
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined) cancelIdleCallback(idleId);
+      for (const timerId of timers) clearTimeout(timerId);
+    };
+  }, [mountCategory]);
+
   const toggleCategory = (category: string) => {
+    // The scroll trigger just expanded this section, so this click
+    // is the expand click the scroll pre-empted: absorb it and
+    // leave the section open.
+    if (autoExpandedRef.current.has(category)) {
+      autoExpandedRef.current.delete(category);
+      const timer = autoExpandedTimers.current.get(category);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        autoExpandedTimers.current.delete(category);
+      }
+      return;
+    }
     setCollapsedCategories((previous) => {
       const next = new Set(previous);
       if (next.has(category)) {
@@ -452,6 +631,18 @@ function ComponentsView() {
       } else {
         next.add(category);
       }
+      return next;
+    });
+    // Expanding mounts the section. Collapsing leaves a mounted
+    // section mounted (the updater below is a no-op for it), so
+    // re-expanding renders the cards again.
+    if (!mountedRef.current.has(category)) {
+      mountedRef.current = new Set(mountedRef.current).add(category);
+    }
+    setMountedCategories((previous) => {
+      if (previous.has(category)) return previous;
+      const next = new Set(previous);
+      next.add(category);
       return next;
     });
   };
@@ -473,6 +664,8 @@ function ComponentsView() {
               category={group.category}
               collapsed={collapsedCategories.has(group.category)}
               entries={group.entries}
+              mounted={mountedCategories.has(group.category)}
+              onHeaderInView={mountCategoryOnScroll}
               onToggle={() => toggleCategory(group.category)}
             />
           </Box>

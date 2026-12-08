@@ -1,6 +1,6 @@
 import { useReducer, type ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { EditorDispatchContext, EditorStateContext } from '../../state/editor-context-value';
 import { createInitialEditorState, editorReducer } from '../../state/editor-reducer';
@@ -677,5 +677,223 @@ describe('PreviewArea theme reflection (Phase 3 integration)', () => {
     // generated styles now carry the new primary color.
     expect(documentStyles()).toContain('#6750a4');
     expect(screen.getAllByRole('button', { name: 'Button' })).toHaveLength(3);
+  });
+});
+
+describe('PreviewArea deferred sections (task 9.4)', () => {
+  // A controllable IntersectionObserver and a capturing
+  // requestIdleCallback, installed only for these tests. Without
+  // them the preview mounts every section up front, which is the
+  // pre-9.4 behaviour the other tests in this file pin.
+  type IntersectionCallback = (
+    entries: IntersectionObserverEntry[],
+    observer: IntersectionObserver,
+  ) => void;
+
+  const observedTargets = new Map<Element, IntersectionCallback>();
+  const idleQueue: Array<(deadline: IdleDeadline) => void> = [];
+
+  class MockIntersectionObserver implements IntersectionObserver {
+    readonly root: Element | Document | null = null;
+    readonly rootMargin: string = '';
+    readonly scrollMargin: string = '';
+    readonly thresholds: readonly number[] = [];
+    private readonly callback: IntersectionCallback;
+
+    constructor(callback: IntersectionCallback) {
+      this.callback = callback;
+    }
+
+    observe(target: Element): void {
+      observedTargets.set(target, this.callback);
+    }
+
+    unobserve(target: Element): void {
+      observedTargets.delete(target);
+    }
+
+    disconnect(): void {
+      for (const [target, callback] of observedTargets) {
+        if (callback === this.callback) observedTargets.delete(target);
+      }
+    }
+
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+  }
+
+  function installDeferredMocks() {
+    (globalThis as unknown as { IntersectionObserver: typeof IntersectionObserver }).IntersectionObserver =
+      MockIntersectionObserver as unknown as typeof IntersectionObserver;
+    (globalThis as unknown as { requestIdleCallback: typeof requestIdleCallback }).requestIdleCallback = (
+      callback: (deadline: IdleDeadline) => void,
+    ) => {
+      idleQueue.push(callback);
+      return idleQueue.length;
+    };
+    (globalThis as unknown as { cancelIdleCallback: typeof cancelIdleCallback }).cancelIdleCallback =
+      () => {};
+  }
+
+  function removeDeferredMocks() {
+    delete (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
+    delete (globalThis as unknown as { requestIdleCallback?: unknown }).requestIdleCallback;
+    delete (globalThis as unknown as { cancelIdleCallback?: unknown }).cancelIdleCallback;
+    observedTargets.clear();
+    idleQueue.length = 0;
+  }
+
+  // Fires the stored intersection callback for the observed header
+  // whose text contains the category name, as if it scrolled into
+  // view.
+  function triggerInView(category: string) {
+    for (const [target, callback] of observedTargets) {
+      if (target.textContent?.includes(category)) {
+        act(() => {
+          callback(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            new MockIntersectionObserver(callback),
+          );
+        });
+        return;
+      }
+    }
+    throw new Error(`no observed header containing ${category}`);
+  }
+
+  // Runs the next queued idle callback, as if the browser went idle.
+  function runNextIdle() {
+    const callback = idleQueue.shift();
+    if (callback === undefined) throw new Error('no idle callback queued');
+    act(() => {
+      callback({ didTimeout: false, timeRemaining: () => 50 });
+    });
+  }
+
+  beforeEach(() => installDeferredMocks());
+  afterEach(() => {
+    cleanup();
+    removeDeferredMocks();
+  });
+
+  it('mounts only the first section at first paint, the rest show header and badge only', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    // Inputs is the first section, so its cards mount up front.
+    expect(screen.getByText('Text Field')).toBeInTheDocument();
+    expect(document.querySelectorAll('.MuiCard-root')).toHaveLength(12);
+    // Every other section shows its header and badge, but no cards.
+    for (const [category, count] of [
+      ['Data Display', '7'],
+      ['Feedback', '6'],
+      ['Surfaces', '3'],
+      ['Navigation', '9'],
+      ['Layout', '4'],
+      ['Utils', '8'],
+      ['MUI X', '1'],
+    ] as const) {
+      const header = screen.getByText(category);
+      expect(header.parentElement?.textContent).toContain(count);
+    }
+    expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+  });
+
+  it('mounts a section when its header scrolls into view', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
+    triggerInView('Data Display');
+    expect(screen.getByText('Avatar')).toBeInTheDocument();
+    expect(screen.getByText('Badge')).toBeInTheDocument();
+    // Sections that have not scrolled into view stay deferred.
+    expect(screen.queryByText('Alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+  });
+
+  it('mounts a collapsed section immediately on expand', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Data Display'));
+    expect(screen.getByText('Avatar')).toBeInTheDocument();
+    expect(screen.getByText('Chip')).toBeInTheDocument();
+  });
+
+  it('does not re-expand a user-collapsed section when it scrolls back into view', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    // Expand by click, then collapse again by click.
+    fireEvent.click(screen.getByText('Data Display'));
+    expect(screen.getByText('Avatar')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Data Display'));
+    expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
+    // Scrolling it back into view must not re-expand it: the
+    // section was already mounted, so the in-view trigger is a
+    // no-op and the user's collapse stands.
+    triggerInView('Data Display');
+    expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
+    expect(screen.getByText('Data Display')).toBeInTheDocument();
+  });
+
+  it('mounts the next deferred section on idle, in registry order, skipping MUI X', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    // One idle callback mounts the next section in registry order.
+    runNextIdle();
+    expect(screen.getByText('Avatar')).toBeInTheDocument();
+    expect(screen.queryByText('Alert')).not.toBeInTheDocument();
+    runNextIdle();
+    expect(screen.getByText('Alert')).toBeInTheDocument();
+    expect(screen.queryByText('Accordion')).not.toBeInTheDocument();
+    // Draining the queue mounts the rest, except MUI X, whose
+    // lazy chunk still loads only on first open.
+    let guard = 0;
+    while (idleQueue.length > 0 && guard < 20) {
+      runNextIdle();
+      guard += 1;
+    }
+    expect(screen.getByText('Accordion')).toBeInTheDocument();
+    expect(screen.getByText('Pagination')).toBeInTheDocument();
+    expect(screen.getByText('Grid')).toBeInTheDocument();
+    expect(screen.getByText('useMediaQuery')).toBeInTheDocument();
+    expect(screen.getByText('MUI X')).toBeInTheDocument();
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+  });
+
+  it('search still surfaces a collapsed section header and badge, cards hidden until expanded', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    fireEvent.change(screen.getByPlaceholderText('Search'), {
+      target: { value: 'chip' },
+    });
+    expect(screen.getByText('Data Display')).toBeInTheDocument();
+    expect(screen.getByText('Data Display').parentElement?.textContent).toContain('1');
+    expect(screen.queryByText('Chip')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Data Display'));
+    expect(screen.getByText('Chip')).toBeInTheDocument();
+  });
+
+  it('search surfaces the MUI X section, still collapsed, until expanded', { timeout: 20000 }, async () => {
+    renderPreviewArea();
+    fireEvent.change(screen.getByPlaceholderText('Search'), {
+      target: { value: 'data grid' },
+    });
+    expect(screen.getByText('MUI X')).toBeInTheDocument();
+    expect(screen.getByText('MUI X').parentElement?.textContent).toContain('1');
+    expect(screen.queryByText('Data Grid')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('MUI X'));
+    await screen.findByRole('grid', {}, { timeout: 10_000 });
+    expect(screen.getByText('Data Grid')).toBeInTheDocument();
+  });
+
+  it('absorbs the header click the scroll pre-empted, so the section stays open', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    // Scrolling the section into view expands it.
+    triggerInView('Data Display');
+    expect(screen.getByText('Avatar')).toBeInTheDocument();
+    // The click that follows the scroll is the expand click the
+    // scroll pre-empted: it must not collapse the section.
+    fireEvent.click(screen.getByText('Data Display'));
+    expect(screen.getByText('Avatar')).toBeInTheDocument();
+    // The next click toggles normally and collapses it.
+    fireEvent.click(screen.getByText('Data Display'));
+    expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
   });
 });
