@@ -1023,6 +1023,39 @@ describe('MUI X preview cards', () => {
   );
 
   it(
+    'Data Grid border token resolves to the divider under Black (item 61)',
+    { timeout: 20000 },
+    async () => {
+      // The grid's lines read --DataGrid-t-color-border-base, which
+      // the variables rule maps to --mui-palette-TableCell-border,
+      // and item 61 points that token at the divider, the same value
+      // the preview's outlined inputs carry as their resting border
+      // (the baseline's MuiOutlinedInput override). The light block
+      // lives under :root, the dark block under [data-dark].
+      renderThemedGrid('light');
+      const grid = await screen.findByRole('grid', {}, { timeout: 10000 });
+      const root = grid.closest('.MuiDataGrid-root');
+      expect(root).not.toBeNull();
+      // The light block's selector is the list ':root,[data-light]';
+      // the match below takes any :root rule and the divider check
+      // picks the palette block out of them.
+      const lightBlocks = [...documentStyles().matchAll(/([^{}]*:root[^{}]*)\{([^}]*)\}/g)].map(
+        (match) => match[2],
+      );
+      const lightBlock =
+        lightBlocks.find((block) => block.includes('--mui-palette-divider')) ?? '';
+      expect(lightBlock).toContain('--mui-palette-TableCell-border:#e5e5e5');
+      expect(lightBlock).toContain('--mui-palette-divider:#e5e5e5');
+      cleanup();
+
+      renderThemedGrid('dark');
+      await screen.findByRole('grid', {}, { timeout: 10000 });
+      expect(darkPaletteBlock()).toContain('--mui-palette-TableCell-border:#262626');
+      expect(darkPaletteBlock()).toContain('--mui-palette-divider:#262626');
+    },
+  );
+
+  it(
     'Data Grid reads the project theme in dark mode',
     { timeout: 20000 },
     async () => {

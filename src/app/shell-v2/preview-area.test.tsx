@@ -28,6 +28,20 @@ function documentStyles(): string {
     .join('\n');
 }
 
+// The generated CSS rules for one element's emotion classes (the
+// color-picker.test.tsx pattern): MUI sx lands in a generated class,
+// not an inline style, so the rule text is what pins a colour.
+function rulesFor(element: Element): string {
+  const css = documentStyles();
+  return (element.className?.split(' ') ?? [])
+    .filter((cls) => cls.startsWith('css-'))
+    .map((cls) => {
+      const match = css.match(new RegExp(`\\.${cls}\\{[^}]*\\}`));
+      return match?.[0] ?? '';
+    })
+    .join('\n');
+}
+
 describe('PreviewArea (Phase 3)', () => {
   // The shared test setup does not register Testing Library's automatic
   // cleanup, so unmount explicitly to keep each render isolated.
@@ -1158,5 +1172,32 @@ describe('PreviewArea collapse all / expand all', () => {
     expect(screen.queryByText('Chip')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
     expect(screen.getByText('Chip')).toBeInTheDocument();
+  });
+
+  it('the expand/collapse-all icon is the shell ink #0a0a0a in light mode, in both states', { timeout: 20000 }, () => {
+    renderPreviewArea();
+    // Karl, Dec 8, 2026 (item 61): the bare IconButton defaulted
+    // to MUI action.active grey, rgba(0, 0, 0, 0.54), while the
+    // section header carets read the shell ink, so the button read
+    // grey next to near-black carets. The Phosphor marks paint
+    // with currentColor, so the button's color rule is the icon's
+    // colour. The rule is state-independent: the same sx colours
+    // the pointing-in and pointing-out pairs.
+    const expanded = screen.getByRole('button', { name: 'Collapse all' });
+    expect(rulesFor(expanded)).toContain('color:#0a0a0a');
+    fireEvent.click(expanded);
+    const collapsed = screen.getByRole('button', { name: 'Expand all' });
+    expect(rulesFor(collapsed)).toContain('color:#0a0a0a');
+  });
+
+  it('the expand/collapse-all icon flips to the shell ink #fafafa in dark mode, in both states', { timeout: 20000 }, () => {
+    renderPreviewArea({ ...createInitialEditorState(), activeMode: 'dark' });
+    const expanded = screen.getByRole('button', { name: 'Collapse all' });
+    expect(rulesFor(expanded)).toContain('color:#fafafa');
+    expect(rulesFor(expanded)).not.toContain('color:#0a0a0a');
+    fireEvent.click(expanded);
+    const collapsed = screen.getByRole('button', { name: 'Expand all' });
+    expect(rulesFor(collapsed)).toContain('color:#fafafa');
+    expect(rulesFor(collapsed)).not.toContain('color:#0a0a0a');
   });
 });

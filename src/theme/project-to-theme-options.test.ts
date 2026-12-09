@@ -2,6 +2,7 @@ import { createTheme, rgbToHex } from '@mui/material/styles';
 import { describe, expect, it } from 'vitest';
 
 import type { ThemeProject } from '../domain/project';
+import { createMuiDefaultProject } from '../domain/project/create-mui-default-project';
 import {
   customizedProjectFixture,
   defaultProjectFixture,
@@ -57,6 +58,44 @@ describe('projectToThemeOptions (characterization)', () => {
 // before the groups had model homes, so the resolved runtime theme is
 // unchanged; only the options (and therefore the export) gain the
 // explicit blocks.
+// The Data Grid's lines (item 61, Dec 8, 2026): MUI derives
+// palette.TableCell.border from the divider (lighten 0.88 / darken
+// 0.68), which under the Black theme's pale divider lands at
+// near-white / near-black, while the preview's outlined inputs carry
+// the divider itself as their resting border. A shadcn-baseline
+// project therefore points the table border at the divider, so the
+// grid's lines match the input borders in both modes; a stock-MUI
+// project keeps MUI's derivation untouched.
+describe('Data Grid line color (item 61)', () => {
+  it('points the Black project table border at the divider in both modes', () => {
+    const options = projectToThemeOptions(defaultProjectFixture);
+    const light = options.colorSchemes?.light as
+      | { palette?: { TableCell?: { border?: string }; divider?: string } }
+      | undefined;
+    const dark = options.colorSchemes?.dark as
+      | { palette?: { TableCell?: { border?: string }; divider?: string } }
+      | undefined;
+    expect(light?.palette?.divider).toBe('#e5e5e5');
+    expect(light?.palette?.TableCell?.border).toBe(light?.palette?.divider);
+    expect(dark?.palette?.divider).toBe('#262626');
+    expect(dark?.palette?.TableCell?.border).toBe(dark?.palette?.divider);
+  });
+
+  it('leaves the stock-MUI project table border to MUI derivation', () => {
+    const options = projectToThemeOptions(
+      createMuiDefaultProject(new Date('2026-08-26T00:00:00.000Z')),
+    );
+    const light = options.colorSchemes?.light as
+      | { palette?: { TableCell?: { border?: string } } }
+      | undefined;
+    const dark = options.colorSchemes?.dark as
+      | { palette?: { TableCell?: { border?: string } } }
+      | undefined;
+    expect(light?.palette?.TableCell).toBeUndefined();
+    expect(dark?.palette?.TableCell).toBeUndefined();
+  });
+});
+
 describe('grey and action groups (task 3.6)', () => {
   const greyDefaults = {
     50: '#fafafa',

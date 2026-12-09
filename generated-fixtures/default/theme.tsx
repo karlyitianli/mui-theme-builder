@@ -68,6 +68,9 @@ export const theme = createTheme({
           focusOpacity: 0.12,
           activatedOpacity: 0.12,
         },
+        TableCell: {
+          border: '#e5e5e5',
+        },
       },
     },
     dark: {
@@ -119,6 +122,9 @@ export const theme = createTheme({
           focus: 'rgba(255, 255, 255, 0.12)',
           focusOpacity: 0.12,
           activatedOpacity: 0.24,
+        },
+        TableCell: {
+          border: '#262626',
         },
       },
     },

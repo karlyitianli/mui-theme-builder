@@ -1,4 +1,4 @@
-import type { ThemeOptions } from '@mui/material/styles';
+import type { ColorSystemOptions, PaletteOptions, ThemeOptions } from '@mui/material/styles';
 
 import type { ThemeProject } from '../domain/project';
 import {
@@ -37,6 +37,28 @@ export function projectToThemeOptions(project: ThemeProject): ThemeOptions {
   // options always matches the palette it ships beside.
   const lightPalette = paletteSettingsToMui('light', project.colorSchemes.light.palette);
   const darkPalette = paletteSettingsToMui('dark', project.colorSchemes.dark.palette);
+  // The Data Grid's lines (item 61, Dec 8, 2026): MUI derives
+  // palette.TableCell.border from the divider, lightening it 88%
+  // toward white in light mode and darkening it 68% toward black
+  // in dark mode (createThemeWithVars), so under the Black theme's
+  // pale divider (#e5e5e5 / #262626) the grid's lines land at
+  // near-white / near-black and all but vanish, while the preview's
+  // outlined inputs carry the divider itself as their resting
+  // border (the baseline's MuiOutlinedInput override). A
+  // shadcn-baseline project therefore points the table border at
+  // the divider, so the grid's lines match the input borders in
+  // both modes. The value is the scheme's own resolved divider, so
+  // it moves with the token; MUI's setColor guard leaves an
+  // explicit border alone. A stock-MUI project keeps MUI's
+  // derivation untouched: its divider already resolves to the
+  // stock table border. The Table demo's row lines take the same
+  // value, since MuiTableCell borders read TableCell.border too.
+  // (TableCell lives on the color-scheme palette, not on
+  // PaletteOptions, so the helper returns that type.)
+  const tableCellBorder = (palette: PaletteOptions): ColorSystemOptions['palette'] =>
+    stockMui || palette.divider === undefined
+      ? {}
+      : { TableCell: { border: palette.divider } };
   const buttonComponents = buttonSettingsToMui(project.components?.button, {
     light: paletteColorMain(lightPalette.primary),
     dark: paletteColorMain(darkPalette.primary),
@@ -110,8 +132,8 @@ export function projectToThemeOptions(project: ThemeProject): ThemeOptions {
     // dark-system user in dark mode even when the editor selects light.
     cssVariables: { colorSchemeSelector: 'data' },
     colorSchemes: {
-      light: { palette: lightPalette },
-      dark: { palette: darkPalette },
+      light: { palette: { ...lightPalette, ...tableCellBorder(lightPalette) } },
+      dark: { palette: { ...darkPalette, ...tableCellBorder(darkPalette) } },
     },
     shape: { borderRadius: foundations?.shape?.borderRadius ?? DEFAULT_BORDER_RADIUS },
     ...(foundations?.spacing === undefined ? {} : { spacing: foundations.spacing }),

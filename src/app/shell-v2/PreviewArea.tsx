@@ -738,13 +738,18 @@ function ComponentsView() {
             the button is never disabled, so hover always lands.
             Shell chrome, so it takes no project token styling;
             32px square to match the search box, padding 0 so the
-            26px stacked pair is not squeezed. */}
+            26px stacked pair is not squeezed. Its ink is pinned to
+            the shell ink (item 61, Karl, Dec 8, 2026): the bare
+            IconButton defaulted to MUI action.active grey,
+            rgba(0, 0, 0, 0.54) in light mode, while the section
+            header carets read the shell ink, so the button read
+            grey next to near-black carets. */}
         <Tooltip placement="top" title={allCollapsed ? 'Expand all' : 'Collapse all'}>
           <IconButton
             aria-label={allCollapsed ? 'Expand all' : 'Collapse all'}
             onClick={toggleAllCategories}
             size="small"
-            sx={{ height: 32, padding: 0, width: 32 }}
+            sx={{ color: shellInkForMode(activeMode), height: 32, padding: 0, width: 32 }}
           >
             <StackedCaretsIcon pointingIn={allCollapsed} />
           </IconButton>
