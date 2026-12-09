@@ -114,7 +114,7 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
   });
 
-  it('lists all eight free templates in mui.com order in the picker, the unbuilt one disabled as coming soon', { timeout: 20000 }, () => {
+  it('lists all eight free templates in mui.com order in the picker, all built and selectable', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Template' }));
@@ -127,20 +127,12 @@ describe('PreviewArea (Phase 3)', () => {
       'Sign-in side',
       'Sign-up',
       'Blog',
-      'CRUD dashboard [coming soon]',
+      'CRUD dashboard',
     ]);
-    // Dashboard, Marketing page, Checkout, Sign-in, Sign-in side,
-    // Sign-up, and Blog are built and selectable; the other one
-    // stays disabled until its port lands.
-    expect(options[0]).not.toHaveAttribute('aria-disabled', 'true');
-    expect(options[1]).not.toHaveAttribute('aria-disabled', 'true');
-    expect(options[2]).not.toHaveAttribute('aria-disabled', 'true');
-    expect(options[3]).not.toHaveAttribute('aria-disabled', 'true');
-    expect(options[4]).not.toHaveAttribute('aria-disabled', 'true');
-    expect(options[5]).not.toHaveAttribute('aria-disabled', 'true');
-    expect(options[6]).not.toHaveAttribute('aria-disabled', 'true');
-    for (const option of options.slice(7)) {
-      expect(option).toHaveAttribute('aria-disabled', 'true');
+    // All eight are built as of item 60, so no entry is coming
+    // soon and none is disabled.
+    for (const option of options) {
+      expect(option).not.toHaveAttribute('aria-disabled', 'true');
     }
   });
 
@@ -319,11 +311,11 @@ describe('PreviewArea (Phase 3)', () => {
     fireEvent.change(input, { target: { value: 'dash' } });
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Dashboard',
-      'CRUD dashboard [coming soon]',
+      'CRUD dashboard',
     ]);
   });
 
-  it('cannot select a coming soon template, and blurring restores the selected name', { timeout: 30000 }, async () => {
+  it('selects CRUD dashboard from the picker and renders it beneath, Dashboard gone, and blurring restores the selected name', { timeout: 30000 }, async () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     // The Dashboard entry is lazy (task 9.1): wait for its chunk
@@ -332,28 +324,36 @@ describe('PreviewArea (Phase 3)', () => {
     // showed it needs under load.
     await screen.findByText('Plan about to expire', {}, { timeout: 15_000 });
     const input = screen.getByRole('combobox', { name: 'Template' });
-    // Filter down to a single coming soon option and try to commit
-    // it with the keyboard: MUI's Enter handling refuses a disabled
-    // option, so Dashboard stays selected and its dashboard stays
-    // rendered. (The mouse path is closed by styling instead: MUI
-    // gives disabled options pointer-events: none, asserted below,
-    // because a synthetic click in jsdom bypasses that CSS.)
+    // Filter down to the CRUD dashboard option and commit it with
+    // the keyboard, the path the picker's existing tests use:
+    // ArrowDown highlights the single filtered option and Enter
+    // selects it. The CRUD dashboard is the eighth entry, built in
+    // item 60, so it is selectable like the other seven.
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'crud' } });
-    const crudOption = screen.getByRole('option', { name: 'CRUD dashboard [coming soon]' });
-    expect(crudOption).toHaveAttribute('aria-disabled', 'true');
-    expect(documentStyles()).toMatch(
-      /\.MuiAutocomplete-option\[aria-disabled="true"\]\{[^}]*pointer-events: ?none/,
-    );
+    const crudOption = screen.getByRole('option', { name: 'CRUD dashboard' });
+    expect(crudOption).not.toHaveAttribute('aria-disabled', 'true');
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(screen.getByText('Plan about to expire')).toBeInTheDocument();
+    expect(input).toHaveValue('CRUD dashboard');
+    // The entry is lazy (task 9.1): the 15s findBy budget is the
+    // item 41 lesson plus headroom, the first full gate run timed
+    // out this await at 10s under load while the file passed in
+    // isolation.
+    await screen.findByRole(
+      'heading',
+      { name: 'Employees' },
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
     // Typed text is not a value either (the picker is not freeSolo):
     // blurring with unmatched text restores the selected name.
     fireEvent.change(input, { target: { value: 'not a template' } });
     fireEvent.blur(input);
-    expect(input).toHaveValue('Dashboard');
-    expect(screen.getByText('Plan about to expire')).toBeInTheDocument();
+    expect(input).toHaveValue('CRUD dashboard');
+    expect(
+      screen.getByRole('heading', { name: 'Employees' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the Phosphor caret as the picker popup icon, not the MUI arrow', { timeout: 20000 }, () => {
