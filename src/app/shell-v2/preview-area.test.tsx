@@ -114,7 +114,7 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
   });
 
-  it('lists all eight free templates in mui.com order in the picker, the unbuilt six disabled as coming soon', { timeout: 20000 }, () => {
+  it('lists all eight free templates in mui.com order in the picker, the unbuilt four disabled as coming soon', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Template' }));
@@ -122,18 +122,21 @@ describe('PreviewArea (Phase 3)', () => {
     expect(options.map((option) => option.textContent)).toEqual([
       'Dashboard',
       'Marketing page',
-      'Checkout [coming soon]',
-      'Sign-in [coming soon]',
+      'Checkout',
+      'Sign-in',
       'Sign-in side [coming soon]',
       'Sign-up [coming soon]',
       'Blog [coming soon]',
       'CRUD dashboard [coming soon]',
     ]);
-    // Dashboard and Marketing page are built and selectable; the
-    // other six stay disabled until their ports land.
+    // Dashboard, Marketing page, Checkout, and Sign-in are built
+    // and selectable; the other four stay disabled until their
+    // ports land.
     expect(options[0]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[1]).not.toHaveAttribute('aria-disabled', 'true');
-    for (const option of options.slice(2)) {
+    expect(options[2]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(options[3]).not.toHaveAttribute('aria-disabled', 'true');
+    for (const option of options.slice(4)) {
       expect(option).toHaveAttribute('aria-disabled', 'true');
     }
   });
@@ -164,6 +167,59 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
   });
 
+  it('selects Checkout from the picker and renders it beneath, Dashboard gone', { timeout: 30000 }, async () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const input = screen.getByRole('combobox', { name: 'Template' });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'check' } });
+    const option = screen.getByRole('option', { name: 'Checkout' });
+    expect(option).not.toHaveAttribute('aria-disabled', 'true');
+    // Commit it with the keyboard, the path the picker's existing
+    // tests use: ArrowDown highlights the single filtered option
+    // and Enter selects it.
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input).toHaveValue('Checkout');
+    // The entry is lazy (task 9.1): the 15s findBy budget is the
+    // item 41 lesson plus headroom. The address form's checkbox
+    // label is the await target: the step labels render twice
+    // (desktop and mobile steppers), so a bare text query would
+    // throw on multiple matches.
+    await screen.findByText(
+      'Use this address for payment details',
+      {},
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
+  });
+
+  it('selects Sign-in from the picker and renders it beneath, Dashboard gone', { timeout: 30000 }, async () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const input = screen.getByRole('combobox', { name: 'Template' });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'sign-in' } });
+    const option = screen.getByRole('option', { name: 'Sign-in' });
+    expect(option).not.toHaveAttribute('aria-disabled', 'true');
+    // Commit it with the keyboard, the path the picker's existing
+    // tests use: ArrowDown highlights the single filtered option
+    // and Enter selects it.
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input).toHaveValue('Sign-in');
+    // The entry is lazy (task 9.1): the 15s findBy budget is the
+    // item 41 lesson plus headroom. The heading is the await
+    // target: the form's Sign in button shares its name, so a bare
+    // text query would throw on multiple matches.
+    await screen.findByRole(
+      'heading',
+      { name: 'Sign in' },
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
+  });
+
   it('filters the template list as the user types in the picker', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
@@ -174,7 +230,7 @@ describe('PreviewArea (Phase 3)', () => {
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'sign' } });
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Sign-in [coming soon]',
+      'Sign-in',
       'Sign-in side [coming soon]',
       'Sign-up [coming soon]',
     ]);

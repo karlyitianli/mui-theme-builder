@@ -1,8 +1,10 @@
 import type { ComponentType } from 'react';
 
 import {
+  LazyCheckoutTemplate,
   LazyDashboardTemplate,
   LazyMarketingPageTemplate,
+  LazySignInTemplate,
 } from './templates-lazy';
 
 // The Templates tab's registry (task 2.6): MUI's free templates in
@@ -26,8 +28,8 @@ export interface TemplateEntry {
 export const TEMPLATE_ENTRIES: TemplateEntry[] = [
   { id: 'dashboard', name: 'Dashboard', component: LazyDashboardTemplate },
   { id: 'marketing-page', name: 'Marketing page', component: LazyMarketingPageTemplate },
-  { id: 'checkout', name: 'Checkout' },
-  { id: 'sign-in', name: 'Sign-in' },
+  { id: 'checkout', name: 'Checkout', component: LazyCheckoutTemplate },
+  { id: 'sign-in', name: 'Sign-in', component: LazySignInTemplate },
   { id: 'sign-in-side', name: 'Sign-in side' },
   { id: 'sign-up', name: 'Sign-up' },
   { id: 'blog', name: 'Blog' },

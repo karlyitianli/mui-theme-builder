@@ -3,13 +3,14 @@ import { Box, Skeleton } from '@mui/material';
 
 // The lazy entry points for the template registry (task 9.1). The
 // registry imports this module statically, but the module itself only
-// holds the React.lazy calls, so the Dashboard and Marketing page
-// code, and the @mui/x-* packages only the Dashboard imports, split
-// into their own chunks, fetched when the Templates tab first mounts
-// a template. It lives apart from the registry because the registry
-// file exports data, not components, and the linter
-// (react-refresh/only-export-components) keeps it that way, the same
-// split mui-x-lazy.tsx makes for the Data Grid demo.
+// holds the React.lazy calls, so the Dashboard, Marketing page,
+// Checkout, and Sign-in code, and the @mui/x-* packages only the
+// Dashboard imports, split into their own chunks, fetched when the
+// Templates tab first mounts a template. It lives apart from the
+// registry
+// because the registry file exports data, not components, and the
+// linter (react-refresh/only-export-components) keeps it that way,
+// the same split mui-x-lazy.tsx makes for the Data Grid demo.
 //
 // The fallback is a full-area skeleton for the Templates tab: an app
 // bar bar plus a large content block, the MUI X section's 360px
@@ -25,6 +26,18 @@ export const LazyDashboardTemplate = lazy(() =>
 export const LazyMarketingPageTemplate = lazy(() =>
   import('./MarketingPageTemplate').then((module) => ({
     default: module.MarketingPageTemplate,
+  })),
+);
+
+export const LazyCheckoutTemplate = lazy(() =>
+  import('./CheckoutTemplate').then((module) => ({
+    default: module.CheckoutTemplate,
+  })),
+);
+
+export const LazySignInTemplate = lazy(() =>
+  import('./SignInTemplate').then((module) => ({
+    default: module.SignInTemplate,
   })),
 );
 

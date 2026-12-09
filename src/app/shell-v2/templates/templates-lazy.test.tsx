@@ -8,8 +8,10 @@ import {
 } from '../../../domain/project';
 import { PreviewProvider } from '../../../preview/PreviewProvider';
 import {
+  LazyCheckoutTemplate,
   LazyDashboardTemplate,
   LazyMarketingPageTemplate,
+  LazySignInTemplate,
   TemplateSkeleton,
 } from './templates-lazy';
 
@@ -23,8 +25,8 @@ import {
 // Test order matters in this file: each lazy component shows its
 // skeleton only on its first render in this file's module registry,
 // so the Dashboard test runs before the token-flow test renders it
-// again, and the Marketing page test is the first to render its
-// component.
+// again, and the Marketing page, Checkout, and Sign-in tests are
+// each the first to render their component.
 function renderLazy(template: ReactNode, project: ThemeProject) {
   return render(
     <PreviewProvider mode="light" project={project}>
@@ -79,6 +81,36 @@ describe('lazy templates (task 9.1)', () => {
     );
     expect(screen.queryByTestId('template-skeleton')).not.toBeInTheDocument();
     expect(screen.getByText('products')).toBeInTheDocument();
+  });
+
+  it('shows the skeleton while the Checkout loads, then the checkout', { timeout: 30000 }, async () => {
+    renderLazy(
+      <LazyCheckoutTemplate />,
+      createMuiDefaultProject(),
+    );
+    expect(screen.getByTestId('template-skeleton')).toBeInTheDocument();
+    await screen.findByText(
+      'Use this address for payment details',
+      {},
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByTestId('template-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByText('Professional plan')).toBeInTheDocument();
+  });
+
+  it('shows the skeleton while the Sign-in loads, then the sign-in', { timeout: 30000 }, async () => {
+    renderLazy(
+      <LazySignInTemplate />,
+      createMuiDefaultProject(),
+    );
+    expect(screen.getByTestId('template-skeleton')).toBeInTheDocument();
+    await screen.findByRole(
+      'heading',
+      { name: 'Sign in' },
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByTestId('template-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
   });
 
   it('flows a changed primary token through the lazy boundary to the Dashboard', { timeout: 30000 }, async () => {
