@@ -4,6 +4,7 @@ import {
   LazyCheckoutTemplate,
   LazyDashboardTemplate,
   LazyMarketingPageTemplate,
+  LazySignInSideTemplate,
   LazySignInTemplate,
 } from './templates-lazy';
 
@@ -30,7 +31,7 @@ export const TEMPLATE_ENTRIES: TemplateEntry[] = [
   { id: 'marketing-page', name: 'Marketing page', component: LazyMarketingPageTemplate },
   { id: 'checkout', name: 'Checkout', component: LazyCheckoutTemplate },
   { id: 'sign-in', name: 'Sign-in', component: LazySignInTemplate },
-  { id: 'sign-in-side', name: 'Sign-in side' },
+  { id: 'sign-in-side', name: 'Sign-in side', component: LazySignInSideTemplate },
   { id: 'sign-up', name: 'Sign-up' },
   { id: 'blog', name: 'Blog' },
   { id: 'crud-dashboard', name: 'CRUD dashboard' },
