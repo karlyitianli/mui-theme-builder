@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findThemePreset, isPristineProject } from '../domain/project';
 import { createInitialEditorState, editorReducer } from './editor-reducer';
@@ -190,7 +190,9 @@ describe('editorReducer semantic color variants', () => {
     // The panel's Auto choice patches the field with no value; the
     // stored variant must lose the key entirely, not carry an
     // undefined, so the emitted options omit it and MUI's defaults
-    // apply. Each edit is its own undo step.
+    // apply. The set and the clear are the same action type inside
+    // the coalescing window (task 9.3), so they share one undo step:
+    // one undo returns to the project before the set.
     const cleared = editorReducer(set, {
       type: 'set-typography-variant',
       variant: 'button',
@@ -199,11 +201,16 @@ describe('editorReducer semantic color variants', () => {
     const button = cleared.project.foundations?.typography?.variants?.button;
     expect(button?.textTransform).toBeUndefined();
     expect(button !== undefined && 'textTransform' in button).toBe(false);
-    expect(cleared.past).toHaveLength(2);
+    expect(cleared.past).toHaveLength(1);
     const undone = editorReducer(cleared, { type: 'undo' });
+    // One undo returns to the project before the set, and the
+    // startup preset already stores button uppercase there, so the
+    // value reads the same as after the set; the step count above
+    // is what proves the two edits merged.
     expect(undone.project.foundations?.typography?.variants?.button?.textTransform).toBe(
       'uppercase',
     );
+    expect(undone.past).toHaveLength(0);
   });
 });
 
@@ -267,5 +274,61 @@ describe('editorReducer reset-project (Dec 4, 2026)', () => {
     const edited = editorReducer(state, { type: 'set-spacing', value: 12 });
     const reset = editorReducer(edited, { type: 'reset-project' });
     expect(isPristineProject(reset.project, reset.activePreset)).toBe(true);
+  });
+});
+
+describe('editorReducer history coalescing (task 9.3)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a burst of the same token edit shares one undo step', () => {
+    const state = createInitialEditorState();
+    const once = editorReducer(state, { type: 'set-border-radius', value: 12 });
+    expect(once.past).toHaveLength(1);
+    const twice = editorReducer(once, { type: 'set-border-radius', value: 14 });
+    expect(twice.past).toHaveLength(1);
+    expect(twice.project.foundations?.shape?.borderRadius).toBe(14);
+    const undone = editorReducer(twice, { type: 'undo' });
+    expect(undone.project.foundations?.shape?.borderRadius).toBe(4);
+  });
+
+  it('the same edit after the 500 ms window pushes a new step', () => {
+    const state = createInitialEditorState();
+    const once = editorReducer(state, { type: 'set-border-radius', value: 12 });
+    vi.setSystemTime(1_000_000 + 600);
+    const twice = editorReducer(once, { type: 'set-border-radius', value: 14 });
+    expect(twice.past).toHaveLength(2);
+  });
+
+  it('a different edit inside the window pushes its own step', () => {
+    const state = createInitialEditorState();
+    const once = editorReducer(state, { type: 'set-border-radius', value: 12 });
+    const twice = editorReducer(once, { type: 'set-spacing', value: 6 });
+    expect(twice.past).toHaveLength(2);
+  });
+
+  it('a rename inside the window is its own step, never coalesced', () => {
+    const state = createInitialEditorState();
+    const once = editorReducer(state, { type: 'set-border-radius', value: 12 });
+    const renamed = editorReducer(once, { type: 'rename-project', name: 'Renamed' });
+    expect(renamed.past).toHaveLength(2);
+    const renamedAgain = editorReducer(renamed, { type: 'rename-project', name: 'Again' });
+    expect(renamedAgain.past).toHaveLength(3);
+  });
+
+  it('undo clears the tracker, so the next edit keeps its own step', () => {
+    const state = createInitialEditorState();
+    const once = editorReducer(state, { type: 'set-border-radius', value: 12 });
+    const undone = editorReducer(once, { type: 'undo' });
+    expect(undone.project.foundations?.shape?.borderRadius).toBe(4);
+    const again = editorReducer(undone, { type: 'set-border-radius', value: 14 });
+    expect(again.past).toHaveLength(1);
+    const reundone = editorReducer(again, { type: 'undo' });
+    expect(reundone.project.foundations?.shape?.borderRadius).toBe(4);
   });
 });

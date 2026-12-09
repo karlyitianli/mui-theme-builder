@@ -163,7 +163,10 @@ describe('Color picker popover', () => {
     expect(probePast()).toBe(1);
     fireEvent.pointerUp(hue, { clientX: 240, clientY: 6 });
     expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe('#0000ff');
-    expect(probePast()).toBe(2);
+    // The two drags are the same action inside the 500 ms window, so
+    // they share one undo step (task 9.3); each drag still commits
+    // exactly once, on its own pointer up.
+    expect(probePast()).toBe(1);
   });
 
   it('an invalid hex reverts in the field without dispatching', () => {

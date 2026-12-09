@@ -1,12 +1,30 @@
 import { createTheme, rgbToHex } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
 
 import type { SemanticColorRole } from '../domain/palette.types';
 import type { ThemeProject } from '../domain/project';
 import type { TypographyVariant } from '../domain/typography.types';
 import { projectToThemeOptions } from './project-to-theme-options';
 
+// The runtime theme, memoized once per project identity (task 9.3):
+// the project objects the reducer builds are immutable, so a project
+// that has already been themed resolves to the same theme object.
+// Before this, one token commit built the theme four times, once in
+// PreviewProvider and once per panel resolver (semantic, surfaces,
+// typography), about 10 ms of createTheme per commit in node; now it
+// builds once and the other three readers share it. The theme object
+// is only read after creation, never mutated, so sharing it across
+// the provider and the resolvers is safe; a new project still builds
+// a new theme. The WeakMap lets a superseded project's theme go with
+// the project when nothing references it any more.
+const runtimeThemeCache = new WeakMap<ThemeProject, Theme>();
+
 export function createRuntimeTheme(project: ThemeProject) {
-  return createTheme(projectToThemeOptions(project));
+  const cached = runtimeThemeCache.get(project);
+  if (cached) return cached;
+  const theme = createTheme(projectToThemeOptions(project));
+  runtimeThemeCache.set(project, theme);
+  return theme;
 }
 
 const SEMANTIC_ROLES: readonly SemanticColorRole[] = [

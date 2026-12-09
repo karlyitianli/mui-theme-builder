@@ -7,9 +7,30 @@ import {
   defaultProjectFixture,
 } from '../fixtures/theme-project.fixtures';
 import {
+  createRuntimeTheme,
   resolveSurfaceColors,
   resolveTypographyVariants,
 } from './create-runtime-theme';
+
+// The runtime theme is memoized once per project identity (task
+// 9.3): one token commit built it four times (the preview provider
+// plus the three panel resolvers); now the other three readers share
+// the provider's instance.
+describe('createRuntimeTheme memoization', () => {
+  it('returns the same theme object for the same project identity', () => {
+    expect(createRuntimeTheme(defaultProjectFixture)).toBe(
+      createRuntimeTheme(defaultProjectFixture),
+    );
+  });
+
+  it('builds a new theme for a new project object', () => {
+    const edited = {
+      ...defaultProjectFixture,
+      colorSchemes: { ...defaultProjectFixture.colorSchemes },
+    };
+    expect(createRuntimeTheme(edited)).not.toBe(createRuntimeTheme(defaultProjectFixture));
+  });
+});
 
 // The panel resolutions (audit task 4.1): the values the Color and
 // Typography panels display, read from the same runtime theme the

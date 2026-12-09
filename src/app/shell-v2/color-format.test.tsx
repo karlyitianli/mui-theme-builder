@@ -177,7 +177,9 @@ describe('Color format lens (task 3.8)', () => {
     fireEvent.change(pickerField('primary', 'alpha'), { target: { value: '1' } });
     fireEvent.blur(pickerField('primary', 'alpha'));
     expect(probeProject().colorSchemes.light.palette?.primary?.main).toBe('#008000');
-    expect(probePast()).toBe(2);
+    // The two bursts are the same action inside the 500 ms window,
+    // so they share one undo step (task 9.3), not one each.
+    expect(probePast()).toBe(1);
   });
 
   it('a panel input accepts a typed value in the active format and stores per the rule', () => {

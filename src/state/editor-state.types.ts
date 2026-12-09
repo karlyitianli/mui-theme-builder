@@ -22,6 +22,14 @@ export type EditorSection =
   | 'select';
 
 export type PreviewMode = 'light' | 'dark';
+// The autosave lifecycle (task 9.3): in-memory while edits are
+// unsaved, saving while the IndexedDB write runs, saved or error
+// after it. It lives in the provider, not in EditorState, because no
+// component renders it yet and a status flip in the editor context
+// re-rendered the whole tree twice per save (about 115 ms a flip on
+// this VM, measured Dec 9, 2026); the provider keeps it in a ref so
+// autosave never costs a render. When a save indicator is built, it
+// reads this through its own context, not the editor one.
 export type SaveStatus = 'in-memory' | 'saved' | 'saving' | 'error';
 export type SemanticPaletteRole =
   | 'primary'
@@ -46,8 +54,15 @@ export interface EditorState {
   future: ThemeProject[];
   past: ThemeProject[];
   project: ThemeProject;
-  saveStatus: SaveStatus;
   hydrated: boolean;
+  // History coalescing (task 9.3): the action type and wall-clock
+  // time of the last commit, so a burst of identical token edits
+  // within HISTORY_COALESCE_MS shares one undo step instead of one
+  // per edit. Kept on the state (rather than module scope) so the
+  // reducer stays a pure function of its inputs plus the clock, the
+  // same impurity withUpdatedTimestamp already carries.
+  lastCommitAt: number;
+  lastCommitAction: string | null;
 }
 
 export type EditorAction =
@@ -91,7 +106,6 @@ export type EditorAction =
   | { type: 'set-select-settings'; settings: SelectSettings }
   | { type: 'restore-project'; project?: ThemeProject }
   | { type: 'replace-project'; project: ThemeProject }
-  | { type: 'set-save-status'; status: SaveStatus }
   | { type: 'reset-active-section' }
   | { type: 'reset-project' }
   | { type: 'load-preset'; preset: ThemePresetId }

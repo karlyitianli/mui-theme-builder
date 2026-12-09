@@ -10,6 +10,45 @@ import type { EditorAction, EditorSection, EditorState } from './editor-state.ty
 
 const HISTORY_LIMIT = 50;
 
+// History coalescing (task 9.3): consecutive commits of the same
+// token-edit action within this window share one undo step. A drag
+// already commits once (the picker holds its draft until pointer-up),
+// but repeated discrete edits, a hex typed twice, palette picks in
+// quick succession, stepper taps, land one per dispatch without this.
+// Only the token-edit actions coalesce, and only with an identical
+// predecessor: a rename, a reset, a preset load, or a different edit
+// always pushes its own entry, so undo never skips a state the user
+// meant as a step. Undo, redo, restore, replace, and the mode and
+// section switches clear the tracker, so a later edit never merges
+// across them: without that, an edit made right after an undo could
+// coalesce against the undone commit and leave itself with no undo
+// step at all.
+const HISTORY_COALESCE_MS = 500;
+
+const COALESCIBLE_HISTORY_ACTIONS: ReadonlySet<string> = new Set([
+  'set-semantic-color',
+  'clear-semantic-color-variant',
+  'set-surface-color',
+  'set-grey-color',
+  'set-action-color',
+  'set-action-opacity',
+  'set-base-font-size',
+  'set-google-font',
+  'set-typography-variant',
+  'set-border-radius',
+  'set-card-border-radius',
+  'set-spacing',
+  'set-shadow-elevation',
+  'set-shadows',
+  'set-breakpoint',
+  'set-transition-duration',
+  'set-transition-easing',
+  'set-z-index',
+  'set-button-settings',
+  'set-text-field-settings',
+  'set-select-settings',
+]);
+
 export function createInitialEditorState(): EditorState {
   return {
     activeMode: 'light',
@@ -18,8 +57,9 @@ export function createInitialEditorState(): EditorState {
     future: [],
     past: [],
     project: findThemePreset(STARTUP_PRESET_ID).createProject(),
-    saveStatus: 'in-memory',
     hydrated: false,
+    lastCommitAt: 0,
+    lastCommitAction: null,
   };
 }
 
@@ -33,13 +73,21 @@ function withUpdatedTimestamp(project: ThemeProject): ThemeProject {
   };
 }
 
-function commitProject(state: EditorState, project: ThemeProject): EditorState {
+function commitProject(state: EditorState, project: ThemeProject, actionType: string): EditorState {
+  const now = Date.now();
+  const coalesce =
+    COALESCIBLE_HISTORY_ACTIONS.has(actionType) &&
+    state.lastCommitAction === actionType &&
+    now - state.lastCommitAt < HISTORY_COALESCE_MS;
   return {
     ...state,
     future: [],
-    past: [...state.past.slice(-(HISTORY_LIMIT - 1)), state.project],
+    past: coalesce
+      ? state.past
+      : [...state.past.slice(-(HISTORY_LIMIT - 1)), state.project],
     project: withUpdatedTimestamp(project),
-    saveStatus: 'in-memory',
+    lastCommitAt: now,
+    lastCommitAction: actionType,
   };
 }
 
@@ -84,16 +132,16 @@ function resetSection(project: ThemeProject, section: EditorSection, mode: 'ligh
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case 'set-active-mode':
-      return { ...state, activeMode: action.mode };
+      return { ...state, activeMode: action.mode, lastCommitAt: 0, lastCommitAction: null };
     case 'set-active-section':
-      return { ...state, activeSection: action.section };
+      return { ...state, activeSection: action.section, lastCommitAt: 0, lastCommitAction: null };
     case 'rename-project': {
       const name = action.name.trim();
       if (!name || name === state.project.metadata.name) return state;
       return commitProject(state, {
         ...state.project,
         metadata: { ...state.project.metadata, name },
-      });
+      }, 'rename-project');
     }
     case 'set-semantic-color': {
       const scheme = state.project.colorSchemes[action.mode];
@@ -120,7 +168,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             },
           },
         },
-      });
+      }, 'set-semantic-color');
     }
     case 'clear-semantic-color-variant': {
       const scheme = state.project.colorSchemes[action.mode];
@@ -140,7 +188,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             },
           },
         },
-      });
+      }, 'clear-semantic-color-variant');
     }
     case 'set-surface-color': {
       const scheme = state.project.colorSchemes[action.mode];
@@ -173,7 +221,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           ...state.project.colorSchemes,
           [action.mode]: { ...scheme, palette },
         },
-      });
+      }, 'set-surface-color');
     }
     case 'set-grey-color': {
       const scheme = state.project.colorSchemes[action.mode];
@@ -190,7 +238,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             },
           },
         },
-      });
+      }, 'set-grey-color');
     }
     case 'set-action-color': {
       const scheme = state.project.colorSchemes[action.mode];
@@ -207,7 +255,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             },
           },
         },
-      });
+      }, 'set-action-color');
     }
     case 'set-action-opacity': {
       const scheme = state.project.colorSchemes[action.mode];
@@ -224,7 +272,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             },
           },
         },
-      });
+      }, 'set-action-opacity');
     }
     case 'set-base-font-size':
       if (state.project.foundations?.typography?.fontSize === action.value) return state;
@@ -234,7 +282,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           ...state.project.foundations,
           typography: { ...state.project.foundations?.typography, fontSize: action.value },
         },
-      });
+      }, 'set-base-font-size');
     case 'set-google-font':
       return commitProject(state, {
         ...state.project,
@@ -245,7 +293,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             font: action.font,
           },
         },
-      });
+      }, 'set-google-font');
     case 'set-typography-variant': {
       const typography = state.project.foundations?.typography;
       const nextVariant: TypographyStyle = {
@@ -272,7 +320,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             },
           },
         },
-      });
+      }, 'set-typography-variant');
     }
     case 'set-border-radius':
       if (state.project.foundations?.shape?.borderRadius === action.value) return state;
@@ -282,7 +330,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           ...state.project.foundations,
           shape: { ...state.project.foundations?.shape, borderRadius: action.value },
         },
-      });
+      }, 'set-border-radius');
     case 'set-card-border-radius':
       if (state.project.foundations?.shape?.cardBorderRadius === action.value) return state;
       return commitProject(state, {
@@ -291,7 +339,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           ...state.project.foundations,
           shape: { ...state.project.foundations?.shape, cardBorderRadius: action.value },
         },
-      });
+      }, 'set-card-border-radius');
     case 'set-shadow-elevation': {
       if (state.project.foundations?.shadows?.[action.target] === action.value) return state;
       return commitProject(state, {
@@ -300,13 +348,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           ...state.project.foundations,
           shadows: { ...state.project.foundations?.shadows, [action.target]: action.value },
         },
-      });
+      }, 'set-shadow-elevation');
     }
     case 'set-shadows':
       return commitProject(state, {
         ...state.project,
         foundations: { ...state.project.foundations, shadows: { ...action.shadows } },
-      });
+      }, 'set-shadows');
     case 'set-breakpoint': {
       if (state.project.foundations?.breakpoints?.[action.key] === action.value) return state;
       return commitProject(state, {
@@ -315,7 +363,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           ...state.project.foundations,
           breakpoints: { ...state.project.foundations?.breakpoints, [action.key]: action.value },
         },
-      });
+      }, 'set-breakpoint');
     }
     case 'set-transition-duration': {
       const transitions = state.project.foundations?.transitions;
@@ -329,7 +377,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             duration: { ...transitions?.duration, [action.key]: action.value },
           },
         },
-      });
+      }, 'set-transition-duration');
     }
     case 'set-transition-easing': {
       const transitions = state.project.foundations?.transitions;
@@ -343,7 +391,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             easing: { ...transitions?.easing, [action.key]: action.value },
           },
         },
-      });
+      }, 'set-transition-easing');
     }
     case 'set-z-index': {
       if (state.project.foundations?.zIndex?.[action.key] === action.value) return state;
@@ -353,29 +401,29 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           ...state.project.foundations,
           zIndex: { ...state.project.foundations?.zIndex, [action.key]: action.value },
         },
-      });
+      }, 'set-z-index');
     }
     case 'set-spacing':
       if (state.project.foundations?.spacing === action.value) return state;
       return commitProject(state, {
         ...state.project,
         foundations: { ...state.project.foundations, spacing: action.value },
-      });
+      }, 'set-spacing');
     case 'set-button-settings':
       return commitProject(state, {
         ...state.project,
         components: { ...state.project.components, button: action.settings },
-      });
+      }, 'set-button-settings');
     case 'set-text-field-settings':
       return commitProject(state, {
         ...state.project,
         components: { ...state.project.components, textField: action.settings },
-      });
+      }, 'set-text-field-settings');
     case 'set-select-settings':
       return commitProject(state, {
         ...state.project,
         components: { ...state.project.components, select: action.settings },
-      });
+      }, 'set-select-settings');
     case 'restore-project':
       return {
         ...state,
@@ -383,7 +431,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         past: [],
         future: [],
         hydrated: true,
-        saveStatus: action.project ? 'saved' : 'in-memory',
+        lastCommitAt: 0,
+        lastCommitAction: null,
       };
     case 'replace-project':
       return {
@@ -392,14 +441,14 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         past: [...state.past.slice(-(HISTORY_LIMIT - 1)), state.project],
         future: [],
         hydrated: true,
-        saveStatus: 'in-memory',
+        lastCommitAt: 0,
+        lastCommitAction: null,
       };
-    case 'set-save-status':
-      return { ...state, saveStatus: action.status };
     case 'reset-active-section':
       return commitProject(
         state,
         resetSection(state.project, state.activeSection, state.activeMode),
+        'reset-active-section',
       );
     case 'reset-project':
       // Reset restores the active preset's factory defaults in place
@@ -407,11 +456,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       // so resetting on Black restores Black rather than jumping to
       // the startup preset. One commit, so a reset is a single
       // undoable history step, like a preset switch.
-      return commitProject(state, findThemePreset(state.activePreset).createProject());
+      return commitProject(state, findThemePreset(state.activePreset).createProject(), 'reset-project');
     case 'load-preset': {
       const preset = findThemePreset(action.preset);
       return {
-        ...commitProject(state, preset.createProject()),
+        ...commitProject(state, preset.createProject(), 'load-preset'),
         activePreset: preset.id,
       };
     }
@@ -423,7 +472,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         past: state.past.slice(0, -1),
         project: previous,
         future: [state.project, ...state.future].slice(0, HISTORY_LIMIT),
-        saveStatus: 'in-memory',
+        lastCommitAt: 0,
+        lastCommitAction: null,
       };
     }
     case 'redo': {
@@ -434,7 +484,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         past: [...state.past.slice(-(HISTORY_LIMIT - 1)), state.project],
         project: next,
         future: remaining,
-        saveStatus: 'in-memory',
+        lastCommitAt: 0,
+        lastCommitAction: null,
       };
     }
   }
