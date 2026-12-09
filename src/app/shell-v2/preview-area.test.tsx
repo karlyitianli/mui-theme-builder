@@ -114,7 +114,7 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
   });
 
-  it('lists all eight free templates in mui.com order in the picker, the unbuilt three disabled as coming soon', { timeout: 20000 }, () => {
+  it('lists all eight free templates in mui.com order in the picker, the unbuilt two disabled as coming soon', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Template' }));
@@ -125,19 +125,20 @@ describe('PreviewArea (Phase 3)', () => {
       'Checkout',
       'Sign-in',
       'Sign-in side',
-      'Sign-up [coming soon]',
+      'Sign-up',
       'Blog [coming soon]',
       'CRUD dashboard [coming soon]',
     ]);
-    // Dashboard, Marketing page, Checkout, Sign-in, and Sign-in
-    // side are built and selectable; the other three stay disabled
-    // until their ports land.
+    // Dashboard, Marketing page, Checkout, Sign-in, Sign-in side,
+    // and Sign-up are built and selectable; the other two stay
+    // disabled until their ports land.
     expect(options[0]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[1]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[2]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[3]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[4]).not.toHaveAttribute('aria-disabled', 'true');
-    for (const option of options.slice(5)) {
+    expect(options[5]).not.toHaveAttribute('aria-disabled', 'true');
+    for (const option of options.slice(6)) {
       expect(option).toHaveAttribute('aria-disabled', 'true');
     }
   });
@@ -246,6 +247,32 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
   });
 
+  it('selects Sign-up from the picker and renders it beneath, Dashboard gone', { timeout: 30000 }, async () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const input = screen.getByRole('combobox', { name: 'Template' });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'sign-up' } });
+    const option = screen.getByRole('option', { name: 'Sign-up' });
+    expect(option).not.toHaveAttribute('aria-disabled', 'true');
+    // Commit it with the keyboard, the path the picker's existing
+    // tests use: ArrowDown highlights the single filtered option
+    // and Enter selects it.
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input).toHaveValue('Sign-up');
+    // The entry is lazy (task 9.1): the 15s findBy budget is the
+    // item 41 lesson plus headroom. The heading is the await
+    // target: the form's Sign up button shares its name, so a bare
+    // text query would throw on multiple matches.
+    await screen.findByRole(
+      'heading',
+      { name: 'Sign up' },
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
+  });
+
   it('filters the template list as the user types in the picker', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
@@ -258,7 +285,7 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Sign-in',
       'Sign-in side',
-      'Sign-up [coming soon]',
+      'Sign-up',
     ]);
     fireEvent.change(input, { target: { value: 'blog' } });
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([

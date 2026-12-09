@@ -4,7 +4,7 @@ import { Box, Skeleton } from '@mui/material';
 // The lazy entry points for the template registry (task 9.1). The
 // registry imports this module statically, but the module itself only
 // holds the React.lazy calls, so the Dashboard, Marketing page,
-// Checkout, Sign-in, and Sign-in side code, and the @mui/x-* packages only the
+// Checkout, Sign-in, Sign-in side, and Sign-up code, and the @mui/x-* packages only the
 // Dashboard imports, split into their own chunks, fetched when the
 // Templates tab first mounts a template. It lives apart from the
 // registry
@@ -44,6 +44,12 @@ export const LazySignInTemplate = lazy(() =>
 export const LazySignInSideTemplate = lazy(() =>
   import('./SignInSideTemplate').then((module) => ({
     default: module.SignInSideTemplate,
+  })),
+);
+
+export const LazySignUpTemplate = lazy(() =>
+  import('./SignUpTemplate').then((module) => ({
+    default: module.SignUpTemplate,
   })),
 );
 

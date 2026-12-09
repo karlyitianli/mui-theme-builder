@@ -6,6 +6,7 @@ import {
   LazyMarketingPageTemplate,
   LazySignInSideTemplate,
   LazySignInTemplate,
+  LazySignUpTemplate,
 } from './templates-lazy';
 
 // The Templates tab's registry (task 2.6): MUI's free templates in
@@ -32,7 +33,7 @@ export const TEMPLATE_ENTRIES: TemplateEntry[] = [
   { id: 'checkout', name: 'Checkout', component: LazyCheckoutTemplate },
   { id: 'sign-in', name: 'Sign-in', component: LazySignInTemplate },
   { id: 'sign-in-side', name: 'Sign-in side', component: LazySignInSideTemplate },
-  { id: 'sign-up', name: 'Sign-up' },
+  { id: 'sign-up', name: 'Sign-up', component: LazySignUpTemplate },
   { id: 'blog', name: 'Blog' },
   { id: 'crud-dashboard', name: 'CRUD dashboard' },
 ];

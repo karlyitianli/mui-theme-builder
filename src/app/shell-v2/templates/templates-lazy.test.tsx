@@ -13,6 +13,7 @@ import {
   LazyMarketingPageTemplate,
   LazySignInSideTemplate,
   LazySignInTemplate,
+  LazySignUpTemplate,
   TemplateSkeleton,
 } from './templates-lazy';
 
@@ -26,8 +27,8 @@ import {
 // Test order matters in this file: each lazy component shows its
 // skeleton only on its first render in this file's module registry,
 // so the Dashboard test runs before the token-flow test renders it
-// again, and the Marketing page, Checkout, Sign-in, and Sign-in side
-// tests are each the first to render their component.
+// again, and the Marketing page, Checkout, Sign-in, Sign-in side,
+// and Sign-up tests are each the first to render their component.
 function renderLazy(template: ReactNode, project: ThemeProject) {
   return render(
     <PreviewProvider mode="light" project={project}>
@@ -127,6 +128,21 @@ describe('lazy templates (task 9.1)', () => {
     );
     expect(screen.queryByTestId('template-skeleton')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
+  });
+
+  it('shows the skeleton while the Sign-up loads, then the sign-up', { timeout: 30000 }, async () => {
+    renderLazy(
+      <LazySignUpTemplate />,
+      createMuiDefaultProject(),
+    );
+    expect(screen.getByTestId('template-skeleton')).toBeInTheDocument();
+    await screen.findByRole(
+      'heading',
+      { name: 'Sign up' },
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByTestId('template-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Full name')).toBeInTheDocument();
   });
 
   it('flows a changed primary token through the lazy boundary to the Dashboard', { timeout: 30000 }, async () => {
