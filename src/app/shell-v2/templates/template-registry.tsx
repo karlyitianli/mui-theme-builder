@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import {
+  LazyBlogTemplate,
   LazyCheckoutTemplate,
   LazyDashboardTemplate,
   LazyMarketingPageTemplate,
@@ -34,7 +35,7 @@ export const TEMPLATE_ENTRIES: TemplateEntry[] = [
   { id: 'sign-in', name: 'Sign-in', component: LazySignInTemplate },
   { id: 'sign-in-side', name: 'Sign-in side', component: LazySignInSideTemplate },
   { id: 'sign-up', name: 'Sign-up', component: LazySignUpTemplate },
-  { id: 'blog', name: 'Blog' },
+  { id: 'blog', name: 'Blog', component: LazyBlogTemplate },
   { id: 'crud-dashboard', name: 'CRUD dashboard' },
 ];
 

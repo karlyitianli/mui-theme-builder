@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  LazyBlogTemplate,
   LazyCheckoutTemplate,
   LazyDashboardTemplate,
   LazyMarketingPageTemplate,
@@ -26,7 +27,7 @@ describe('template registry (task 2.6)', () => {
     ]);
   });
 
-  it('wires Dashboard, Marketing page, Checkout, Sign-in, Sign-in side, and Sign-up to components, Dashboard as the default selection', () => {
+  it('wires Dashboard, Marketing page, Checkout, Sign-in, Sign-in side, Sign-up, and Blog to components, Dashboard as the default selection', () => {
     const dashboard = TEMPLATE_ENTRIES.find(
       (entry) => entry.id === DEFAULT_TEMPLATE_ID,
     );
@@ -35,10 +36,11 @@ describe('template registry (task 2.6)', () => {
     // The Marketing page port (task 2.3 follow-up) wires the second
     // entry, the Checkout port (item 55) the third, the Sign-in
     // port (item 56) the fourth, the Sign-in side port (item 57)
-    // the fifth, and the Sign-up port (item 58) the sixth; the other
-    // two stay unbuilt. All built entries are the lazy components
-    // (task 9.1), not the static wrappers, so the template code
-    // stays out of the main chunk.
+    // the fifth, the Sign-up port (item 58) the sixth, and the Blog
+    // port (item 59) the seventh; the other one stays unbuilt. All
+    // built entries are the lazy components (task 9.1), not the
+    // static wrappers, so the template code stays out of the main
+    // chunk.
     expect(
       TEMPLATE_ENTRIES.find((entry) => entry.id === 'marketing-page')
         ?.component,
@@ -56,6 +58,9 @@ describe('template registry (task 2.6)', () => {
     expect(
       TEMPLATE_ENTRIES.find((entry) => entry.id === 'sign-up')?.component,
     ).toBe(LazySignUpTemplate);
+    expect(
+      TEMPLATE_ENTRIES.find((entry) => entry.id === 'blog')?.component,
+    ).toBe(LazyBlogTemplate);
     for (const entry of TEMPLATE_ENTRIES) {
       if (
         entry.id !== DEFAULT_TEMPLATE_ID &&
@@ -63,7 +68,8 @@ describe('template registry (task 2.6)', () => {
         entry.id !== 'checkout' &&
         entry.id !== 'sign-in' &&
         entry.id !== 'sign-in-side' &&
-        entry.id !== 'sign-up'
+        entry.id !== 'sign-up' &&
+        entry.id !== 'blog'
       ) {
         expect(entry.component).toBeUndefined();
       }

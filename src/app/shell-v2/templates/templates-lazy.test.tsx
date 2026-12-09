@@ -8,6 +8,7 @@ import {
 } from '../../../domain/project';
 import { PreviewProvider } from '../../../preview/PreviewProvider';
 import {
+  LazyBlogTemplate,
   LazyCheckoutTemplate,
   LazyDashboardTemplate,
   LazyMarketingPageTemplate,
@@ -28,7 +29,7 @@ import {
 // skeleton only on its first render in this file's module registry,
 // so the Dashboard test runs before the token-flow test renders it
 // again, and the Marketing page, Checkout, Sign-in, Sign-in side,
-// and Sign-up tests are each the first to render their component.
+// Sign-up, and Blog tests are each the first to render their component.
 function renderLazy(template: ReactNode, project: ThemeProject) {
   return render(
     <PreviewProvider mode="light" project={project}>
@@ -143,6 +144,21 @@ describe('lazy templates (task 9.1)', () => {
     );
     expect(screen.queryByTestId('template-skeleton')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Full name')).toBeInTheDocument();
+  });
+
+  it('shows the skeleton while the Blog loads, then the blog', { timeout: 30000 }, async () => {
+    renderLazy(
+      <LazyBlogTemplate />,
+      createMuiDefaultProject(),
+    );
+    expect(screen.getByTestId('template-skeleton')).toBeInTheDocument();
+    await screen.findByRole(
+      'heading',
+      { name: 'Blog' },
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByTestId('template-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByText('Latest')).toBeInTheDocument();
   });
 
   it('flows a changed primary token through the lazy boundary to the Dashboard', { timeout: 30000 }, async () => {

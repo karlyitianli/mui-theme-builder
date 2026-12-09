@@ -114,7 +114,7 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Text Field')).not.toBeInTheDocument();
   });
 
-  it('lists all eight free templates in mui.com order in the picker, the unbuilt two disabled as coming soon', { timeout: 20000 }, () => {
+  it('lists all eight free templates in mui.com order in the picker, the unbuilt one disabled as coming soon', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Template' }));
@@ -126,19 +126,20 @@ describe('PreviewArea (Phase 3)', () => {
       'Sign-in',
       'Sign-in side',
       'Sign-up',
-      'Blog [coming soon]',
+      'Blog',
       'CRUD dashboard [coming soon]',
     ]);
     // Dashboard, Marketing page, Checkout, Sign-in, Sign-in side,
-    // and Sign-up are built and selectable; the other two stay
-    // disabled until their ports land.
+    // Sign-up, and Blog are built and selectable; the other one
+    // stays disabled until its port lands.
     expect(options[0]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[1]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[2]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[3]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[4]).not.toHaveAttribute('aria-disabled', 'true');
     expect(options[5]).not.toHaveAttribute('aria-disabled', 'true');
-    for (const option of options.slice(6)) {
+    expect(options[6]).not.toHaveAttribute('aria-disabled', 'true');
+    for (const option of options.slice(7)) {
       expect(option).toHaveAttribute('aria-disabled', 'true');
     }
   });
@@ -273,6 +274,30 @@ describe('PreviewArea (Phase 3)', () => {
     expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
   });
 
+  it('selects Blog from the picker and renders it beneath, Dashboard gone', { timeout: 30000 }, async () => {
+    renderPreviewArea();
+    fireEvent.click(screen.getByText('Templates'));
+    const input = screen.getByRole('combobox', { name: 'Template' });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'blog' } });
+    const option = screen.getByRole('option', { name: 'Blog' });
+    expect(option).not.toHaveAttribute('aria-disabled', 'true');
+    // Commit it with the keyboard, the path the picker's existing
+    // tests use: ArrowDown highlights the single filtered option
+    // and Enter selects it.
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input).toHaveValue('Blog');
+    // The entry is lazy (task 9.1): the 15s findBy budget is the
+    // item 41 lesson plus headroom. The heading is the await target.
+    await screen.findByRole(
+      'heading',
+      { name: 'Blog' },
+      { timeout: 15_000 },
+    );
+    expect(screen.queryByText('Plan about to expire')).not.toBeInTheDocument();
+  });
+
   it('filters the template list as the user types in the picker', { timeout: 20000 }, () => {
     renderPreviewArea();
     fireEvent.click(screen.getByText('Templates'));
@@ -289,7 +314,7 @@ describe('PreviewArea (Phase 3)', () => {
     ]);
     fireEvent.change(input, { target: { value: 'blog' } });
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Blog [coming soon]',
+      'Blog',
     ]);
     fireEvent.change(input, { target: { value: 'dash' } });
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -314,9 +339,9 @@ describe('PreviewArea (Phase 3)', () => {
     // gives disabled options pointer-events: none, asserted below,
     // because a synthetic click in jsdom bypasses that CSS.)
     fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: 'blog' } });
-    const blogOption = screen.getByRole('option', { name: 'Blog [coming soon]' });
-    expect(blogOption).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.change(input, { target: { value: 'crud' } });
+    const crudOption = screen.getByRole('option', { name: 'CRUD dashboard [coming soon]' });
+    expect(crudOption).toHaveAttribute('aria-disabled', 'true');
     expect(documentStyles()).toMatch(
       /\.MuiAutocomplete-option\[aria-disabled="true"\]\{[^}]*pointer-events: ?none/,
     );
