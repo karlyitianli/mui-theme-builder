@@ -2,7 +2,7 @@
 
 **Last updated:** Dec 8, 2026
 
-**Snapshot:** Live at https://karls.design/mui-theme-builder/ · Repo: karlyitianli/mui-theme-builder · 557 tests passing
+**Snapshot:** Live at https://karls.design/mui-theme-builder/ · Repo: karlyitianli/mui-theme-builder · 564 tests passing
 
 ## Maintenance rule
 
