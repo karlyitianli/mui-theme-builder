@@ -243,3 +243,10 @@ Considered and rejected. Splitting @mui/material or react-dom is not feasible; t
 - [ ] 5.2 Landing page (Effort: Medium).
 - [ ] 5.3 Shadow preset Menu elevations awaiting Karl's review (Effort: Small). The Subtle and Strong shadow presets' Menu elevations (4 and 12) are builder interpolations from the Nov 26, 2026 build and await Karl's review. The radius half of this item was decided by Karl and implemented on Nov 26, 2026 (Sharp 0, Rounded 8 as the default, Spacious renamed Full at 99; see completed item 17 in the Post-phase polish batches list and the PRD decision log). The density and shadow configuration questions were decided on Nov 26, 2026: density presets are Compact 4px, Comfortable 8px, Spacious 12px with Comfortable as the default, and shadows are global none with per-component overrides for Button, Card, Input, and Menu (values recorded in the PRD decision log; implemented Nov 26, 2026).
 - [ ] 5.4 Color token usage copy in the front end (Effort: Small). Display the per-token usage lines drafted in docs/color-token-copy.json somewhere in the Color panel; the copy is written, one extremely concise line per token (46 tokens: the six semantic roles, text, background, divider, the grey ramp, and the action colors). How it is displayed (tooltip, caption, expandable row, or other) is Karl's decision, pending.
+
+## Analytics tag (Dec 18, 2026)
+
+Added the Google tag (gtag.js) snippet for G-V860QR9DCR right after `<head>`
+in `index.html`, matching the tag already live on the rest of karls.design.
+Visits to /mui-theme-builder/ now count in the same GA4 property and show in
+Reports > Realtime. Deploys on push to main via the Pages action.
